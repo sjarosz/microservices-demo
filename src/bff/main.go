@@ -37,6 +37,7 @@ type BFF struct {
 	customer *customerClient
 	oidc     *oidcClient
 	proxy    *httputil.ReverseProxy
+	agent    *agentClient // nil = no agentservice deployed
 }
 
 func env(key, def string) string {
@@ -116,6 +117,13 @@ func main() {
 	mux.HandleFunc("POST /account/delete", b.signedIn(b.deleteData))
 	mux.HandleFunc("POST /cart/checkout", b.checkout)
 	mux.HandleFunc("POST /setCurrency", b.setCurrency)
+	if addr := os.Getenv("AGENT_SERVICE_ADDR"); addr != "" {
+		b.agent = newAgentClient(addr, os.Getenv("INTERNAL_API_TOKEN"))
+		mux.Handle("/mcp", newMCPProxy(mustURL("AGENT_SERVICE_ADDR", "")))
+		mux.HandleFunc("GET /agent/cart/{code}", b.handoff)
+		mux.HandleFunc("POST /agent/cart/{code}", b.handoff)
+		log.Printf("/mcp and /agent/ are served with agentservice at %s", addr)
+	}
 	mux.HandleFunc("/static/", b.passThrough)
 	mux.HandleFunc("/", b.page)
 

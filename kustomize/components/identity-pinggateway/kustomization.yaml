@@ -30,7 +30,9 @@ configMapGenerator:
 - name: identity-pinggateway
   files:
   - config.json
+  - admin.json
   - 10-bff-auth.json
+  - 16-mcp.json
   - 20-shop.json
   - SignUpParams.groovy
 patches:

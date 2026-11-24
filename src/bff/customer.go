@@ -45,6 +45,7 @@ type customerOrder struct {
 	TotalUSD float64   `json:"total_usd"`
 	Points   int       `json:"points"`
 	Items    []string  `json:"items"`
+	Assisted bool      `json:"assisted,omitempty"`
 }
 
 type paymentMethod struct {
@@ -140,7 +141,7 @@ func (c *customerClient) SignedIn(ctx context.Context, sub, email, name string) 
 func (c *customerClient) AddOrder(ctx context.Context, sub string, o orderEvent, guest bool) (*customer, error) {
 	out := &customer{}
 	return out, c.do(ctx, "POST", p(sub, "orders"), map[string]any{"order_id": o.OrderID, "total_usd": o.TotalUSD,
-		"items": o.Items, "guest": guest}, out)
+		"items": o.Items, "guest": guest, "assisted": o.Assisted}, out)
 }
 
 func (c *customerClient) AddViews(ctx context.Context, sub string, ids []string) error {

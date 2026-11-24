@@ -71,6 +71,11 @@ spec:
             configMapKeyRef:
               name: identity-config
               key: OIDC_ISSUER
+        - name: PUBLIC_URL
+          valueFrom:
+            configMapKeyRef:
+              name: identity-config
+              key: PUBLIC_URL
         - name: OIDC_CLIENT_ID
           valueFrom:
             configMapKeyRef:
@@ -100,6 +105,12 @@ spec:
         - name: gateway-config
           mountPath: /var/gateway/config/routes/10-bff-auth.json
           subPath: 10-bff-auth.json
+        - name: gateway-config
+          mountPath: /var/gateway/config/admin.json
+          subPath: admin.json
+        - name: gateway-config
+          mountPath: /var/gateway/config/routes/16-mcp.json
+          subPath: 16-mcp.json
         - name: gateway-config
           mountPath: /var/gateway/config/routes/20-shop.json
           subPath: 20-shop.json
