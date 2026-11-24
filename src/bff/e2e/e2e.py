@@ -20,13 +20,14 @@ import urllib.request
 
 BASE = os.environ.get("BASE_URL", "http://localhost:8080").rstrip("/")
 PRODUCT, PRODUCT2 = "OLJCESPC7Z", "66VCHSJNUP"
-EMAIL, PASSWORD = f"e2e-{int(time.time())}@example.com", "Boutique-e2e-1!"
+EMAIL, PASSWORD = f"e2e-{int(time.time())}@example.com", "Sh0p-Walk-Blue!42"
 CARD = {"credit_card_number": "4432801561520454", "credit_card_expiration_month": "1",
         "credit_card_expiration_year": str(time.gmtime().tm_year + 2), "credit_card_cvv": "672"}
 ADDRESS = {"street_address": "1 Identity Way", "zip_code": "10001", "city": "New York", "state": "NY",
            "country": "United States"}
 GATEWAY = {"gateway", "__Host-gateway"}     # the PingGateway sidecar's session cookie, when it is deployed
 failed = 0
+AM_URL = None
 
 
 class Browser:
@@ -68,6 +69,72 @@ def form_action(page):
     return html.unescape(m.group(1)) if m else None
 
 
+def am_journey(b, url, first="Eve", last="Tester"):
+    """PingAM / PingOne Advanced Identity Cloud: its sign-in page is a JavaScript app over the journey REST API, so
+    the journey is run through that API. url is where the shop's redirect ended: .../am/XUI/?realm=..&goto=<authorize>.
+    Returns what request() returns for the authorize URL once the journey has given the browser its session."""
+    u = urllib.parse.urlsplit(url)
+    q = urllib.parse.parse_qs(u.query)
+    realm = "/".join("realms/" + r for r in ["root"] + [r for r in q.get("realm", ["/"])[0].split("/") if r])
+    api = f"{u.scheme}://{u.netloc}{u.path.split('/XUI')[0]}/json/{realm}/authenticate"
+    if "authIndexValue" in q:
+        api += "?" + urllib.parse.urlencode({"authIndexType": "service", "authIndexValue": q["authIndexValue"][0]})
+    headers = {"Content-Type": "application/json", "Accept-API-Version": "resource=2.1,protocol=1.0"}
+    step = {}
+    for _ in range(8):
+        req = urllib.request.Request(api, data=json.dumps(step).encode(), headers=headers)
+        try:
+            with b.opener.open(req, timeout=60) as r:
+                step = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"journey step refused: {e.code} {e.read().decode(errors='replace')[:300]}") from None
+        if "tokenId" in step:
+            return b.request(q["goto"][0])
+        if any(c["type"] == "SuspendedTextOutputCallback" for c in step.get("callbacks", [])):
+            return "suspended", url, "", None       # the journey mailed a link and waits for it to be opened
+        for c in step.get("callbacks", []):
+            out = {o["name"]: o.get("value") for o in c.get("output", [])}
+            value = {"NameCallback": EMAIL, "ValidatedCreateUsernameCallback": EMAIL, "PasswordCallback": PASSWORD,
+                     "ValidatedCreatePasswordCallback": PASSWORD, "TermsAndConditionsCallback": True,
+                     "BooleanAttributeInputCallback": False}.get(c["type"])
+            if c["type"] == "StringAttributeInputCallback":
+                value = {"givenName": first, "sn": last, "mail": EMAIL}.get(out.get("name"), "")
+            for i in c.get("input", []):
+                if i["name"].endswith("validateOnly"):
+                    i["value"] = False
+                elif c["type"] == "KbaCreateCallback":
+                    i["value"] = (out.get("predefinedQuestions") or ["Colour?"])[0] if "question" in i["name"] else "blue"
+                elif value is not None:
+                    i["value"] = value
+    failed_policies = [o["value"] for c in step.get("callbacks", []) for o in c.get("output", [])
+                       if o["name"] == "failedPolicies" and o["value"]]
+    raise RuntimeError(f"the journey did not finish: {failed_policies or [c['type'] for c in step.get('callbacks', [])]}")
+
+
+def idm_user(am_url, action):
+    """Creates or deletes the test member in an AIC tenant's alpha realm. Needs IDM_TOKEN."""
+    token = os.environ.get("IDM_TOKEN")
+    if not token:
+        sys.exit("this provider verifies e-mail at sign-up: set IDM_TOKEN to an admin bearer token for the tenant")
+    u = urllib.parse.urlsplit(am_url)
+    base = f"{u.scheme}://{u.netloc}/openidm/managed/alpha_user"
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    if action == "create":
+        body = {"userName": EMAIL, "givenName": "Eve", "sn": "Tester", "mail": EMAIL, "password": PASSWORD}
+        req = urllib.request.Request(base + "?_action=create", data=json.dumps(body).encode(), headers=headers)
+        urllib.request.urlopen(req, timeout=60).read()
+        return
+    find = base + "?" + urllib.parse.urlencode({"_queryFilter": f'userName eq "{EMAIL}"', "_fields": "_id"})
+    found = json.loads(urllib.request.urlopen(urllib.request.Request(find, headers=headers), timeout=60).read())
+    for row in found.get("result", []):
+        urllib.request.urlopen(urllib.request.Request(f"{base}/{row['_id']}", method="DELETE", headers=headers),
+                               timeout=60).read()
+
+
+def is_am(url):
+    return "/am/XUI/" in url
+
+
 def order_id(page):
     m = re.search(r"Confirmation #\s*</div>\s*<div[^>]*>\s*([0-9a-f-]{36})", page)
     return m.group(1) if m else None
@@ -94,6 +161,17 @@ def main():
     s, _, page, _ = b.request("/")
     check("anonymous personalization: recently viewed row", "Recently viewed" in page)
 
+    # --- natural-language search (NLWeb), when the agents-nlweb component is deployed ----------------------------
+    s, _, body, _ = b.request("/ask?" + urllib.parse.urlencode({"query": "sunglasses", "streaming": "false",
+                                                                "site": "other"}))
+    if s != 404:
+        hits = [r for m in (json.loads(body) if s == 200 else []) if m.get("message_type") == "result"
+                for r in m["content"]]
+        check("/ask answers in Schema.org items from the shop's own site",
+              any(r.get("name") == "Sunglasses" for r in hits) and all(r.get("site") == "boutique" for r in hits),
+              f"{s} {body[:120]}")
+        check("/ask without a question is refused before it costs anything", b.request("/ask")[0] == 400)
+
     # --- the point of checkout ---------------------------------------------------------------------------------
     b.request("/cart", {"product_id": PRODUCT, "quantity": "2"})
     s, _, page, _ = b.request("/cart")
@@ -113,10 +191,23 @@ def main():
 
     # --- register (the provider's own sign-up page) ----------------------------------------------------------------
     s, url, page, _ = b.request("/auth/register?return_to=/account")
-    check("register sends the shopper to the provider's sign-up page",
-          not url.startswith(BASE) and "password-confirm" in page, url[:80])
-    s, url, page, _ = b.request(form_action(page), {"email": EMAIL, "password": PASSWORD, "password-confirm": PASSWORD,
-                                                    "firstName": "Eve", "lastName": "Tester"})
+    check("register sends the shopper to the provider's sign-up page", not url.startswith(BASE)
+          and ("authIndexValue=Registration" in url if is_am(url) else "password-confirm" in page), url[:80])
+    if is_am(url):
+        s, url, page, _ = am_journey(b, url)
+        if s == "suspended":
+            # Sign-up here ends with a link mailed to the new address, which a test cannot open. The account is
+            # made through the tenant's admin API instead (IDM_TOKEN: an admin bearer token), and signs in.
+            check("sign-up reaches the provider's e-mail verification step", True)
+            global AM_URL
+            AM_URL = url
+            idm_user(url, "create")
+            s, url, page, _ = b.request("/auth/login?return_to=/account")
+            s, url, page, _ = am_journey(b, url)
+    else:
+        s, url, page, _ = b.request(form_action(page), {"email": EMAIL, "password": PASSWORD,
+                                                        "password-confirm": PASSWORD, "firstName": "Eve",
+                                                        "lastName": "Tester"})
     check("after sign-up the shopper lands on the account page", url == BASE + "/account" and "Hi, Eve" in page, url[:80])
     check("welcome bonus and guest order points are announced",
           "100 bonus points" in page and "from your guest order were added" in page)
@@ -172,7 +263,10 @@ def main():
           "%s greeted=%s cookies=%s" % (url[:80], "id-account" in page, sorted(b.cookies())))
     s, url, page, _ = b.request("/account")
     check("the account page asks an anonymous shopper to sign in", not url.startswith(BASE), url[:80])
-    s, url, page, _ = b.request(form_action(page), {"username": EMAIL, "password": PASSWORD})
+    if is_am(url):
+        s, url, page, _ = am_journey(b, url)
+    else:
+        s, url, page, _ = b.request(form_action(page), {"username": EMAIL, "password": PASSWORD})
     check("sign-in returns to the account, data intact", url == BASE + "/account" and "Visa ending in 0454" in page, url[:80])
     check("preferred currency is applied at sign-in", b.cookies().get("shop_currency") == "EUR", str(b.cookies()))
 
@@ -183,6 +277,8 @@ def main():
     s, url, page, _ = b.request("/account/delete", {})
     check("deleting shop data signs the member out", url.rstrip("/") == BASE and "id-account" not in page, url[:80])
 
+    if AM_URL:
+        idm_user(AM_URL, "delete")       # the test member does not stay in the tenant
     print(f"\n{'all checks passed' if not failed else str(failed) + ' check(s) failed'} ({EMAIL})")
     return 1 if failed else 0
 

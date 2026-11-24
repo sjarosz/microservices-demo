@@ -1,0 +1,24 @@
+{
+  "name": "15-ask",
+  "comment": "The shop's natural-language endpoint (NLWeb), for people and agents alike. Each call costs LLM tokens, so each client address gets a rate; the monthly budget itself is enforced by llmmeter. Without the agents-nlweb component the BFF answers 404.",
+  "condition": "${request.uri.path == '/ask'}",
+  "handler": {
+    "type": "Chain",
+    "config": {
+      "filters": [
+        {
+          "type": "HeaderFilter",
+          "config": { "messageType": "REQUEST", "remove": [ "X-Gateway-Identity" ] }
+        },
+        {
+          "type": "ThrottlingFilter",
+          "config": {
+            "requestGroupingPolicy": "${empty request.headers['X-Forwarded-For'] ? 'direct' : request.headers['X-Forwarded-For'][0]}",
+            "rate": { "numberOfRequests": 20, "duration": "1 minute" }
+          }
+        }
+      ],
+      "handler": "Bff"
+    }
+  }
+}

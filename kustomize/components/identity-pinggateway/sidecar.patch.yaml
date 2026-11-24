@@ -101,6 +101,9 @@ spec:
           mountPath: /var/gateway/config/routes/10-bff-auth.json
           subPath: 10-bff-auth.json
         - name: gateway-config
+          mountPath: /var/gateway/config/routes/15-ask.json
+          subPath: 15-ask.json
+        - name: gateway-config
           mountPath: /var/gateway/config/routes/20-shop.json
           subPath: 20-shop.json
         - name: gateway-config

@@ -116,6 +116,10 @@ func main() {
 	mux.HandleFunc("POST /account/delete", b.signedIn(b.deleteData))
 	mux.HandleFunc("POST /cart/checkout", b.checkout)
 	mux.HandleFunc("POST /setCurrency", b.setCurrency)
+	if addr := os.Getenv("NLWEB_ADDR"); addr != "" {
+		mux.Handle("GET /ask", newAskProxy(mustURL("NLWEB_ADDR", ""), env("NLWEB_SITE", "boutique")))
+		log.Printf("/ask is served by NLWeb at %s", addr)
+	}
 	mux.HandleFunc("/static/", b.passThrough)
 	mux.HandleFunc("/", b.page)
 

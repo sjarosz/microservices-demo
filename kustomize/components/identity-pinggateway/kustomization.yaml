@@ -31,6 +31,7 @@ configMapGenerator:
   files:
   - config.json
   - 10-bff-auth.json
+  - 15-ask.json
   - 20-shop.json
   - SignUpParams.groovy
 patches:

@@ -1,6 +1,8 @@
-# Branch: `identity`
+# Branch: `CUA`
 
-Starter notes for this branch. Update them as the work takes shape.
+Branched from `identity` on 2026-11-24. Purpose: AI agents and people sharing the shop's one web channel, using
+NLWeb and new services, with as little change to existing ones as possible. Plan: [docs/cua-plan.md](docs/cua-plan.md).
+Nothing is built yet. The rest of this file describes the `identity` branch this one starts from.
 
 ## What this branch is for
 

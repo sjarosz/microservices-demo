@@ -1,0 +1,328 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agents-config
+data:
+  # US dollars of LLM calls per calendar month (UTC). When it is spent, llmmeter answers 429 until the next month.
+  LLM_MONTHLY_BUDGET_USD: "200"
+  LLM_UPSTREAM: "https://api.openai.com"
+  NLWEB_SITE: "boutique"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qdrant
+  labels:
+    app: qdrant
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: qdrant
+        image: qdrant/qdrant:v1.17.0
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        ports:
+        - containerPort: 6333
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 6333
+        volumeMounts:
+        - name: data
+          mountPath: /qdrant/storage
+        - name: snapshots
+          mountPath: /qdrant/snapshots
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: qdrant
+      - name: snapshots
+        emptyDir: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qdrant
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  labels:
+    app: qdrant
+spec:
+  type: ClusterIP
+  selector:
+    app: qdrant
+  ports:
+  - name: http
+    port: 6333
+    targetPort: 6333
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llmmeter
+  labels:
+    app: llmmeter
+spec:
+  selector:
+    matchLabels:
+      app: llmmeter
+  template:
+    metadata:
+      labels:
+        app: llmmeter
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: server
+        image: ghcr.io/sjarosz/microservices-demo/llmmeter:cua
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          privileged: false
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /meter/healthz
+            port: 8080
+        livenessProbe:
+          httpGet:
+            path: /meter/healthz
+            port: 8080
+        env:
+        - name: PORT
+          value: "8080"
+        - name: REDIS_ADDR
+          value: "identity-redis:6379"
+        - name: LLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: agents-secrets
+              key: OPENAI_API_KEY
+        - name: LLM_MONTHLY_BUDGET_USD
+          valueFrom:
+            configMapKeyRef:
+              name: agents-config
+              key: LLM_MONTHLY_BUDGET_USD
+        - name: LLM_UPSTREAM
+          valueFrom:
+            configMapKeyRef:
+              name: agents-config
+              key: LLM_UPSTREAM
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llmmeter
+  labels:
+    app: llmmeter
+spec:
+  type: ClusterIP
+  selector:
+    app: llmmeter
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nlweb
+  labels:
+    app: nlweb
+spec:
+  selector:
+    matchLabels:
+      app: nlweb
+  template:
+    metadata:
+      labels:
+        app: nlweb
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: server
+        image: ghcr.io/sjarosz/microservices-demo/nlweb:cua
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          privileged: false
+        ports:
+        - containerPort: 8000
+        startupProbe:
+          periodSeconds: 3
+          failureThreshold: 40
+          httpGet:
+            path: /health
+            port: 8000
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+        livenessProbe:
+          periodSeconds: 20
+          httpGet:
+            path: /health
+            port: 8000
+        env:
+        # The provider's key is in llmmeter only; the OpenAI client just needs a non-empty value.
+        - name: OPENAI_API_KEY
+          value: "held-by-llmmeter"
+        - name: OPENAI_BASE_URL
+          value: "http://llmmeter:8080/v1"
+        - name: QDRANT_URL
+          value: "http://qdrant:6333"
+        - name: NLWEB_SITE
+          valueFrom:
+            configMapKeyRef:
+              name: agents-config
+              key: NLWEB_SITE
+        - name: PUBLIC_URL
+          valueFrom:
+            configMapKeyRef:
+              name: identity-config
+              key: PUBLIC_URL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nlweb
+  labels:
+    app: nlweb
+spec:
+  type: ClusterIP
+  selector:
+    app: nlweb
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nlweb-catalog-load
+  labels:
+    app: nlweb-catalog-load
+spec:
+  backoffLimit: 8
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: nlweb-catalog-load
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: load
+        image: ghcr.io/sjarosz/microservices-demo/nlweb:cua
+        command: ["python", "/app/load_catalog.py"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          privileged: false
+        env:
+        - name: OPENAI_API_KEY
+          value: "held-by-llmmeter"
+        - name: OPENAI_BASE_URL
+          value: "http://llmmeter:8080/v1"
+        - name: QDRANT_URL
+          value: "http://qdrant:6333"
+        - name: NLWEB_SITE
+          valueFrom:
+            configMapKeyRef:
+              name: agents-config
+              key: NLWEB_SITE
+        - name: PUBLIC_URL
+          valueFrom:
+            configMapKeyRef:
+              name: identity-config
+              key: PUBLIC_URL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: "1"
+            memory: 768Mi
