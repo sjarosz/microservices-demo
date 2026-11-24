@@ -1,0 +1,29 @@
+{
+  "name": "16-mcp",
+  "comment": "The shop's MCP endpoint for AI agents, on the same host as the pages. The gateway checks that what arrives is well-formed MCP from an accepted origin and gives each client address a rate; the BFF passes it to agentservice. Without the agents-mcp component the BFF answers 404.",
+  "condition": "${request.uri.path == '/mcp'}",
+  "handler": {
+    "type": "Chain",
+    "config": {
+      "filters": [
+        {
+          "type": "HeaderFilter",
+          "config": { "messageType": "REQUEST", "remove": [ "X-Gateway-Identity" ] }
+        },
+        {
+          "type": "ThrottlingFilter",
+          "config": {
+            "requestGroupingPolicy": "${empty request.headers['X-Forwarded-For'] ? 'direct' : request.headers['X-Forwarded-For'][0]}",
+            "rate": { "numberOfRequests": 120, "duration": "1 minute" }
+          }
+        },
+        {
+          "comment": "Origin is checked when a browser sends one; other clients send none.",
+          "type": "McpValidationFilter",
+          "config": { "acceptedOrigins": [ "&{public.url|http://localhost:8080}" ] }
+        }
+      ],
+      "handler": "Bff"
+    }
+  }
+}

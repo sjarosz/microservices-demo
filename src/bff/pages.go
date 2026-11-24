@@ -390,6 +390,7 @@ func (b *BFF) recordOrder(ctx context.Context, s *Session, in *checkoutIntent, o
 	if s.Results == nil {
 		s.Results = map[string]orderResult{}
 	}
+	o.Assisted, s.Assisted = s.Assisted, false // the order that follows a taken-over cart is marked, once
 	if !s.signedIn() {
 		// A one-time purchase: nothing about the buyer is stored. The order stays claimable in this browser's
 		// session, so creating an account right after still earns its points.

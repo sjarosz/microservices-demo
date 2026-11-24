@@ -54,7 +54,7 @@
                         <table>
                             <tr><th>Date</th><th>Order</th><th class="id-right">Total (USD)</th><th class="id-right">Points</th></tr>
                             {{ range .Orders }}
-                            <tr><td>{{ .At.Format "Jan 2, 2006" }}</td><td>{{ printf "%.8s" .ID }}</td><td class="id-right">${{ printf "%.2f" .TotalUSD }}</td><td class="id-right">+{{ .Points }}</td></tr>
+                            <tr><td>{{ .At.Format "Jan 2, 2006" }}</td><td>{{ printf "%.8s" .ID }}{{ if .Assisted }} <span class="id-muted" title="An AI assistant prepared this cart; you placed the order.">· with an assistant</span>{{ end }}</td><td class="id-right">${{ printf "%.2f" .TotalUSD }}</td><td class="id-right">+{{ .Points }}</td></tr>
                             {{ end }}
                         </table>
                         {{ else }}

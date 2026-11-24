@@ -29,6 +29,7 @@ type Session struct {
 	GuestOrders []orderEvent           `json:"guest_orders,omitempty"` // guest purchases whose points can still be claimed
 	Results     map[string]orderResult `json:"results,omitempty"`      // what the confirmation page shows per order
 	Notice      string                 `json:"notice,omitempty"`       // shown once on the next page
+	Assisted    bool                   `json:"assisted,omitempty"`     // the cart holds what an assistant prepared
 }
 
 type pendingAuth struct {
@@ -42,6 +43,7 @@ type orderEvent struct {
 	OrderID  string   `json:"order_id"`
 	TotalUSD float64  `json:"total_usd"`
 	Items    []string `json:"items"`
+	Assisted bool     `json:"assisted,omitempty"` // the cart was prepared by an AI assistant and taken over
 }
 
 type orderResult struct {

@@ -1,6 +1,6 @@
 # Plan: agents and people on one web channel (branch `CUA`)
 
-Status: phases 0 and 1 done 2026-11-24 (results below). Phase 2 is next.
+Status: phases 0, 1 and 2 done 2026-11-24 (results below). Phase 3 is next.
 
 ## Goals
 
@@ -159,6 +159,28 @@ Deployed in `anguilla` as kustomize component `agents-nlweb`; `GET /ask` works o
   11,000 to 33,000 queries a month.
 - Through the gateway the answer arrives whole, not as a stream. Streaming needs `streamingEnabled` on the gateway;
   that is part of phase 3 (the chat box) and phase 2 (MCP).
+
+## Phase 2 results (2026-11-24)
+
+Deployed in `anguilla` as kustomize component `agents-mcp`; `/mcp` works on the shop's host.
+
+- `src/agentservice`: the shop's MCP server (Streamable HTTP, one JSON answer per POST, protocol `2025-06-18` and
+  `2025-11-25`). Tools: `search_products`, `get_product`, `view_cart`, `add_to_cart`, `remove_from_cart`,
+  `checkout_link`. No tool pays or places an order.
+- An agent's cart belongs to its MCP session (`Mcp-Session-Id`, two hours idle) and lives in the stock
+  `cartservice` under an id of its own. Limits: 10 different products, 10 of each.
+- Search goes to NLWeb and takes prices from the catalog; when NLWeb cannot answer, the catalog's keyword search
+  is used and the result says so.
+- `checkout_link` gives `https://<shop>/agent/cart/<code>`: one use, 30 minutes. The BFF shows the person what was
+  prepared; on "Add to my cart" the items move into the person's own cart and the agent's cart is emptied.
+- Gateway route `16-mcp.json`: `McpValidationFilter` (well-formed MCP, accepted origin), 120 calls a minute per
+  client address. `streamingEnabled` is now on at the gateway (`admin.json`); the existing routes were unaffected.
+- The gateway requires the `MCP-Protocol-Version` header after `initialize`, as the specification says. A client
+  that leaves it out gets a 400.
+- An order placed from a taken-over cart is marked "with an assistant" in the member's order history
+  (`customerservice` order field `assisted`).
+- The end-to-end test gained an agent-to-person journey (12 checks). Not covered: the "with an assistant" mark
+  for a signed-in member, since the test's person pays as a guest.
 
 ## Deferred
 

@@ -145,6 +145,75 @@ def result(b, oid):
     return json.loads(body) if s == 200 else {}
 
 
+class Agent:
+    """A minimal MCP client over Streamable HTTP: what a remote AI agent does at the shop's /mcp."""
+
+    def __init__(self):
+        self.session, self.n = None, 0
+
+    def rpc(self, method, params=None, notify=False, headers=None):
+        self.n += 1
+        body = {"jsonrpc": "2.0", "method": method, **({} if notify else {"id": self.n}),
+                **({"params": params} if params is not None else {})}
+        h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+             **({"Mcp-Session-Id": self.session, "MCP-Protocol-Version": "2025-06-18"} if self.session else {}),
+             **(headers or {})}
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(BASE + "/mcp", data=json.dumps(body).encode(), headers=h),
+                                       timeout=90)
+        except urllib.error.HTTPError as e:
+            r = e
+        self.session = r.headers.get("Mcp-Session-Id") or self.session
+        raw = r.read()
+        return r.status, (json.loads(raw) if raw[:1] == b"{" else None)
+
+    def call(self, tool, **arguments):
+        _, d = self.rpc("tools/call", {"name": tool, "arguments": arguments})
+        return (d or {}).get("result", {})
+
+
+def agent_journey():
+    """An agent prepares a cart over MCP; a person opens its link, takes the cart over and pays as a guest."""
+    a = Agent()
+    s, d = a.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                "clientInfo": {"name": "e2e-agent", "version": "0"}})
+    if s == 404:
+        return                                  # the agents-mcp component is not deployed
+    check("agent: /mcp starts an MCP session on the shop's own host",
+          s == 200 and d["result"]["protocolVersion"] == "2025-06-18" and a.session, str(s))
+    a.rpc("notifications/initialized", notify=True)
+    tools = [t["name"] for t in a.rpc("tools/list")[1]["result"]["tools"]]
+    check("agent: the tools are search, cart and a checkout link; none of them pays",
+          {"search_products", "add_to_cart", "checkout_link"} <= set(tools)
+          and not any(w in t for t in tools for w in ("pay", "order", "purchase")), str(tools))
+    found = a.call("search_products", query="something to keep the sun out of my eyes")
+    products = found.get("structuredContent", {}).get("products", [])
+    check("agent: natural-language search finds the sunglasses", any(p["name"] == "Sunglasses" for p in products),
+          json.dumps(found)[:160])
+    cart = a.call("add_to_cart", product_id=PRODUCT, quantity=2).get("structuredContent", {})
+    check("agent: fills its own cart", [(i["product_id"], i["quantity"]) for i in cart.get("items", [])] == [(PRODUCT, 2)],
+          json.dumps(cart)[:160])
+    check("agent: a quantity beyond the limit is refused", a.call("add_to_cart", product_id=PRODUCT, quantity=10).get("isError"))
+    link = a.call("checkout_link").get("structuredContent", {}).get("url", "")
+    check("agent: gets a link for the person, on the shop's host", link.startswith(BASE + "/agent/cart/"), link[:60])
+    s, _ = a.rpc("ping", headers={"Origin": "https://evil.example"})
+    check("agent: a browser on another site cannot use /mcp", s == 403, str(s))
+
+    b = Browser()                               # the person, in their own browser, with no session yet
+    s, _, page, _ = b.request(link)
+    check("person: the link shows the cart the assistant prepared, nothing bought yet",
+          s == 200 and "Your assistant prepared a cart" in page and "Sunglasses" in page and "$39.98" in page, str(s))
+    s, url, page, _ = b.request(link, {})
+    check("person: taking it over lands in their own cart with the items",
+          url == BASE + "/cart" and "Sunglasses" in page and "Quantity: 2" in page, url[:80])
+    check("person: the link works once", b.request(link)[0] == 404)
+    check("agent: its cart is empty after the hand-over",
+          a.call("view_cart").get("structuredContent", {}).get("items") == [])
+    s, _, page, _ = b.request("/cart/checkout", {"email": "guest@example.com", **ADDRESS, **CARD})
+    oid = order_id(page)
+    check("person: pays as a guest; the agent never did", s == 200 and oid is not None, str(s))
+
+
 def main():
     b = Browser()
 
@@ -277,6 +346,7 @@ def main():
     s, url, page, _ = b.request("/account/delete", {})
     check("deleting shop data signs the member out", url.rstrip("/") == BASE and "id-account" not in page, url[:80])
 
+    agent_journey()
     if AM_URL:
         idm_user(AM_URL, "delete")       # the test member does not stay in the tenant
     print(f"\n{'all checks passed' if not failed else str(failed) + ' check(s) failed'} ({EMAIL})")

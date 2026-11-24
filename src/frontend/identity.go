@@ -83,6 +83,7 @@ type identityContext struct {
 		At       time.Time `json:"at"`
 		TotalUSD float64   `json:"total_usd"`
 		Points   int       `json:"points"`
+		Assisted bool      `json:"assisted"`
 	} `json:"orders"`
 	Ledger []struct {
 		At          time.Time `json:"at"`

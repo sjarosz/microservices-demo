@@ -55,7 +55,8 @@ type Order struct {
 	TotalUSD float64   `json:"total_usd"`
 	Points   int       `json:"points"`
 	Items    []string  `json:"items"`
-	Guest    bool      `json:"guest"` // placed as a guest and claimed after sign-in
+	Guest    bool      `json:"guest"`              // placed as a guest and claimed after sign-in
+	Assisted bool      `json:"assisted,omitempty"` // the cart was prepared by an AI assistant
 }
 
 type Customer struct {
@@ -311,6 +312,7 @@ func (s *server) addOrder(_ http.ResponseWriter, r *http.Request) (any, error) {
 		TotalUSD float64  `json:"total_usd"`
 		Items    []string `json:"items"`
 		Guest    bool     `json:"guest"`
+		Assisted bool     `json:"assisted"`
 	}](r)
 	if err != nil {
 		return nil, err
@@ -330,7 +332,7 @@ func (s *server) addOrder(_ http.ResponseWriter, r *http.Request) (any, error) {
 			why = "Guest order " + short(in.OrderID) + " claimed"
 		}
 		c.Orders = append([]Order{{ID: in.OrderID, At: time.Now().UTC(), TotalUSD: in.TotalUSD, Points: points,
-			Items: in.Items, Guest: in.Guest}}, c.Orders...)
+			Items: in.Items, Guest: in.Guest, Assisted: in.Assisted}}, c.Orders...)
 		c.award(points, why)
 		return nil
 	})

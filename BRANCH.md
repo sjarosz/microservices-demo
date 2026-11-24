@@ -2,7 +2,7 @@
 
 Branched from `identity` on 2026-11-24. Purpose: AI agents and people sharing the shop's one web channel, using
 NLWeb and new services, with as little change to existing ones as possible. Plan: [docs/cua-plan.md](docs/cua-plan.md).
-Nothing is built yet. The rest of this file describes the `identity` branch this one starts from.
+Built so far: `/ask` (NLWeb) and `/mcp` (agent tools with a hand-off to the person). The rest of this file describes the `identity` branch this one starts from.
 
 ## What this branch is for
 
@@ -33,6 +33,9 @@ personalization and membership rewards. See [docs/identity.md](docs/identity.md)
   kustomize components `identity` and `identity-dev-idp`; `docs/identity.md`. No other stock service changed.
 - 2026-11-24: optional component `identity-pinggateway`: a PingGateway sidecar in the BFF pod is the OIDC client;
   the BFF gains a gateway mode (`src/bff/gateway.go`) and deletes cookies with a past `Expires` as well.
+- 2026-11-24 (`CUA`): `src/nlweb`, `src/llmmeter` and component `agents-nlweb` put NLWeb at `/ask`.
+- 2026-11-24 (`CUA`): `src/agentservice` and component `agents-mcp` put agent tools at `/mcp`; the BFF gains a
+  hand-off page; orders carry an `assisted` flag (customerservice, one label on the frontend's account page).
 
 ## Open questions
 
