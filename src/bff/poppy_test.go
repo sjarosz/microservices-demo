@@ -492,3 +492,24 @@ func TestPoppyBrowserJoinBehindGateway(t *testing.T) {
 		t.Fatal("joining signed the member out")
 	}
 }
+
+// The log names the call, and the MCP server still gets the whole body.
+func TestMCPCall(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"add_to_cart","arguments":{"product_id":"OLJCESPC7Z"}}}`: "tools/call add_to_cart",
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`:                                                             "initialize",
+		`{}`:       "-",
+		`not json`: "-",
+	} {
+		r := httptest.NewRequest("POST", "https://shop.test/mcp", strings.NewReader(body))
+		if got := mcpCall(r); got != want {
+			t.Errorf("%s: %q, want %q", body, got, want)
+		}
+		if rest, _ := io.ReadAll(r.Body); string(rest) != body {
+			t.Errorf("the body became %q", rest)
+		}
+	}
+	if got := mcpCall(httptest.NewRequest("GET", "https://shop.test/mcp", nil)); got != "-" {
+		t.Errorf("GET: %q", got)
+	}
+}

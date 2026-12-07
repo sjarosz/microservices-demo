@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
@@ -202,9 +203,36 @@ func (p *poppy) mcp(next http.Handler) http.Handler {
 		}
 		r.Header.Set(poppyCartHeader, s.CartID)
 		r.Header.Set(internalTokenHdr, p.internal)
+		log.Printf("poppy: %s %s %s %s session %s", s.ClientID, r.Method, r.URL.Path, mcpCall(r), short(s.CartID))
 		next.ServeHTTP(w, r)
 	})
 }
+
+// mcpCall names the JSON-RPC call a request carries, for the log: "tools/call add_to_cart", "initialize", or "-"
+// for a GET or anything else. It reads at most 1 MB and leaves the body for the MCP server.
+func mcpCall(r *http.Request) string {
+	if r.Body == nil || r.Method != http.MethodPost {
+		return "-"
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
+	var call struct {
+		Method string `json:"method"`
+		Params struct {
+			Name string `json:"name"`
+		} `json:"params"`
+	}
+	if err != nil || json.Unmarshal(raw, &call) != nil || call.Method == "" {
+		return "-"
+	}
+	if call.Method == "tools/call" && call.Params.Name != "" {
+		return call.Method + " " + call.Params.Name
+	}
+	return call.Method
+}
+
+// short is the start of an ID, enough to find it in Redis without printing a cart ID whole.
+func short(id string) string { return id[:min(len(id), 8)] }
 
 // --- browser join (section 6) -------------------------------------------------------------------------------------
 
@@ -260,7 +288,7 @@ func (b *BFF) browserSessionPage(w http.ResponseWriter, r *http.Request) {
 
 // authorizeBrowserSession is step 2: the agent, with its Session header, authorizes a code its browser was given.
 func (b *BFF) authorizeBrowserSession(w http.ResponseWriter, r *http.Request) {
-	key, _, ok := b.poppy.session(w, r)
+	key, s, ok := b.poppy.session(w, r)
 	if !ok {
 		return
 	}
@@ -287,6 +315,7 @@ func (b *BFF) authorizeBrowserSession(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "")
 		return
 	}
+	log.Printf("poppy: %s authorized a browser to join session %s", s.ClientID, short(s.CartID))
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -347,6 +376,7 @@ func (b *BFF) joinBrowserSession(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: "shop_session-id", Value: s.CartID, Path: "/", MaxAge: int(b.poppy.ttl.Seconds())})
 	http.SetCookie(w, clearJoin)
+	log.Printf("poppy: a browser joined %s's session %s", s.ClientID, short(s.CartID))
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, "/cart", http.StatusSeeOther)
 }
