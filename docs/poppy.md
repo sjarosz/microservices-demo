@@ -87,6 +87,10 @@ node <kit>/validate/index.ts check https://<shop host> --milestone interfaces
 node src/bff/e2e/poppy_agent.mjs https://<shop host> .poppy --cart
 ```
 
+To join your own browser: open `https://<shop host>/poppy/browser-session`, run
+`node src/bff/e2e/poppy_agent.mjs https://<shop host> .poppy --code <the code on the page>` within two minutes, then
+press the page's button. The agent fills its Session's cart and authorizes the code; the browser opens that cart.
+
 Run locally on 2026-12-07 (BFF and agentservice behind a TLS proxy at `https://shop.localhost:8443`, with
 `POPPY_ALLOW_PRIVATE_ADDRESSES=1` and `POPPY_EXTRA_CA_FILE` for the local CA): validator foundation and interfaces
 24 passed, 0 failed. The rest are skipped as not applicable (sign-in, conversations, tasks, OpenAPI); the validator

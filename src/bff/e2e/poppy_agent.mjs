@@ -4,18 +4,25 @@
 // dependencies.
 //
 //   node src/bff/e2e/poppy_agent.mjs <shop URL> <identity folder> [--cart]
+//   node src/bff/e2e/poppy_agent.mjs <shop URL> <identity folder> --code bc_...
 //
 // The identity folder is the .poppy folder that Poppy's company kit creates (validate/index.ts keygen --base-url
 // <url>): config.json and private-key.jwk stay here, agent.json and jwks.json must be served at <url> over HTTPS,
 // where the shop can fetch them. --cart also fills the Session's cart and checks that the joined browser's cart page
 // shows it, which needs the whole shop (cartservice and frontend), not only the BFF.
+//
+// --code joins your own browser instead of the script's: open <shop>/poppy/browser-session in the browser, run this
+// with the code the page shows (within two minutes), then press the page's button. The agent puts the sunglasses in
+// its Session's cart and authorizes the code, and nothing else; the browser lands on the cart page showing them.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [shopArg, dir, ...flags] = process.argv.slice(2);
-if (!shopArg || !dir) {
-    console.error("usage: node poppy_agent.mjs <shop URL> <identity folder> [--cart]");
+const codeAt = flags.indexOf("--code");
+const userCode = codeAt >= 0 ? flags[codeAt + 1] : null;
+if (!shopArg || !dir || (codeAt >= 0 && !/^bc_[\w-]+$/.test(userCode || ""))) {
+    console.error("usage: node poppy_agent.mjs <shop URL> <identity folder> [--cart | --code bc_...]");
     process.exit(2);
 }
 const SHOP = shopArg.replace(/\/+$/, "");
@@ -120,6 +127,7 @@ await fetch(mcpURL, { method: "POST", headers: { "Content-Type": "application/js
     Accept: "application/json, text/event-stream", "Mcp-Session-Id": mcpSession, "MCP-Protocol-Version": "2025-06-18",
     ...(await sessionHeaders("POST", mcpURL, session)) },
     body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
+if (userCode) await joinYourBrowser();
 r = await mcp("tools/list");
 const tools = (r.body?.result?.tools || []).map((t) => t.name);
 check("mcp: the tools are listed, and none of them pays", tools.includes("add_to_cart") &&
@@ -140,6 +148,26 @@ if (withCart) {
     const items = r.body?.result?.structuredContent?.items || [];
     check("mcp: the Session's cart takes the sunglasses", items.some((i) => i.product_id === PRODUCT),
         JSON.stringify(r.body)?.slice(0, 160));
+}
+
+// --- --code: join the person's own browser -----------------------------------------------------------------------
+
+async function joinYourBrowser() {
+    r = await mcp("tools/call", { name: "add_to_cart", arguments: { product_id: PRODUCT, quantity: 1 } });
+    const items = r.body?.result?.structuredContent?.items || [];
+    check("mcp: the Session's cart takes the sunglasses", items.some((i) => i.product_id === PRODUCT),
+        JSON.stringify(r.body)?.slice(0, 160));
+    const res = await fetch(`${joinURL}/authorize`, { method: "POST",
+        headers: { "Content-Type": "application/json",
+            ...(await sessionHeaders("POST", `${joinURL}/authorize`, session)) },
+        body: JSON.stringify({ code: userCode }) });
+    const why = res.status === 204 ? "" : (await res.text()).slice(0, 200);
+    check(`join: the agent authorizes ${userCode}`, res.status === 204, `${res.status} ${why}`);
+    if (res.status === 204) {
+        console.log("\nNow press the button on the page in your browser: it opens the cart with the sunglasses.");
+        console.log("If the page has gone stale (two minutes), reload it and run this again with the new code.");
+    }
+    process.exit(failed ? 1 : 0);
 }
 
 // --- browser join (section 6) -------------------------------------------------------------------------------------
