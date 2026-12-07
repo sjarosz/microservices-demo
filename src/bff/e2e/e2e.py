@@ -172,7 +172,10 @@ def poppy_checks():
         raw = r.read()
         return r.status, (json.loads(raw) if raw[:1] == b"{" else {})
 
-    mcp = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode()
+    # initialize, as an agent starts: behind PingGateway, McpValidationFilter refuses any other method that comes
+    # without MCP-Protocol-Version before the BFF sees the Poppy headers.
+    mcp = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18",
+                      "capabilities": {}, "clientInfo": {"name": "e2e", "version": "0"}}}).encode()
     base = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
     s, d = post("/mcp", mcp, {**base, "Poppy-Version": "1.0", "Poppy-Session": "not.a.jwt"})
     check("poppy: /mcp refuses a Session header that does not verify", s == 400 and d.get("error") == "invalid_session", str(s))

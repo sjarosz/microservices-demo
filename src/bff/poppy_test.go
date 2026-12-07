@@ -435,3 +435,60 @@ func TestPoppyBrowserJoin(t *testing.T) {
 		t.Fatalf("the browser's cart %s is not the Session's MCP cart", cart)
 	}
 }
+
+// Behind PingGateway the join page and form come by route 17-poppy, with no gateway identity. A member's browser must
+// keep its login there: gateway mode may not read the missing identity as "signed out", and the join must not replace
+// the member's session with an assistant's.
+func TestPoppyBrowserJoinBehindGateway(t *testing.T) {
+	a := newTestAgent(t)
+	b, inner, _ := newTestBFF(t, a)
+	b.cfg.gatewayKey = []byte("0123456789abcdef0123456789abcdef")
+	h := b.withGateway(inner)
+
+	member := &Session{Sub: "member-1", Name: "Mia"}
+	if _, err := b.save(http.Header{}, member); err != nil {
+		t.Fatal(err)
+	}
+	bffCookie := &http.Cookie{Name: b.cookieName(), Value: member.ID}
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "https://shop.test/poppy/browser-session", nil)
+	r.AddCookie(bffCookie)
+	h.ServeHTTP(w, r)
+	code := regexp.MustCompile(`name="code" value="(bc_[A-Za-z0-9_-]+)"`).FindStringSubmatch(w.Body.String())
+	cookies := w.Result().Cookies()
+	if w.Code != 200 || code == nil || len(cookies) != 1 || cookies[0].Name != "__Host-poppy_join" {
+		t.Fatalf("the join page: %d, cookies %v", w.Code, cookies)
+	}
+	if s, err := b.sessions.Get(member.ID); err != nil || !s.signedIn() {
+		t.Fatal("loading the join page signed the member out")
+	}
+
+	body := strings.NewReader(`{"code":"` + code[1] + `"}`)
+	if w := httptest.NewRecorder(); func() int {
+		h.ServeHTTP(w, poppyRequest("POST", "https://shop.test/poppy/browser-session/authorize",
+			a.sessionJWT(t, jwt{sid: "sid_g", htu: "https://shop.test/poppy/browser-session/authorize"}), body))
+		return w.Code
+	}() != 204 {
+		t.Fatal("authorize failed")
+	}
+
+	r = httptest.NewRequest("POST", "https://shop.test/poppy/browser-session",
+		strings.NewReader(url.Values{"code": {code[1]}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.AddCookie(bffCookie)
+	r.AddCookie(cookies[0])
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("join: %d %s", w.Code, w.Body)
+	}
+	for _, c := range w.Result().Cookies() {
+		if c.Name == b.cookieName() {
+			t.Fatalf("the join replaced the member's session: %v", c)
+		}
+	}
+	if s, err := b.sessions.Get(member.ID); err != nil || s.Sub != "member-1" {
+		t.Fatal("joining signed the member out")
+	}
+}

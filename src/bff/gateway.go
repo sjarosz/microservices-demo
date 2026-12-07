@@ -85,7 +85,9 @@ func (b *BFF) withGateway(next http.Handler) http.Handler {
 		raw := r.Header.Get(gatewayHeader)
 		r.Header.Del(gatewayHeader) // goes no further than the BFF
 		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/bff/healthz" || r.URL.Path == "/mcp" ||
-			r.URL.Path == "/.well-known/poppy.json" || r.URL.Path == "/poppy/browser-session/authorize" {
+			r.URL.Path == "/.well-known/poppy.json" || strings.HasPrefix(r.URL.Path, "/poppy/browser-session") {
+			// Poppy's paths come by route 17-poppy, without the gateway's sign-in or its session cookie (spec 6: the
+			// join page and form set no other cookie). The join handler reads the BFF's own session cookie instead.
 			next.ServeHTTP(w, r)
 			return
 		}

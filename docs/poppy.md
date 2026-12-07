@@ -56,8 +56,11 @@ Browser join (`src/bff/poppy.go`):
    assistant's) and `shop_session-id` = the Session's cart, clears the join cookie and redirects to `/cart`. A
    browser already signed in as a member keeps its login; only the cart cookie changes.
 
-Gateway route `17-poppy.json` gives `/poppy/browser-session/authorize` a per-address rate (60 a minute), as `/mcp`
-has one, and adds no identity. The browser's own steps stay on the shop route.
+Gateway route `17-poppy.json` takes `/.well-known/poppy.json` and both `/poppy/browser-session` paths, gives them a
+per-address rate (120 a minute), as `/mcp` has one, and adds no identity. They stay off the shop route because its
+OIDC filter gives every response the gateway's `__Host-gateway` session cookie, and the join page and a refused form
+must set no cookie (the validator's `web.form-without-cookie` caught this on the live shop). The BFF passes these
+paths through gateway mode untouched and tells a signed-in browser by its own session cookie.
 
 ## What changed
 
@@ -92,11 +95,26 @@ leaves signed-out MCP Sessions to be checked by hand, which `poppy_agent.mjs` do
 
 `POPPY_ALLOW_PRIVATE_ADDRESSES` and `POPPY_EXTRA_CA_FILE` are for local testing only.
 
+### Live, in `anguilla`
+
+Deployed 2026-12-07 to `https://boutique-anguilla.encore.pingidentity.com`: `bff:poppy-0.1.1` and
+`agentservice:poppy-0.1.0` (GHCR), with the `identity`, `identity-pinggateway` and `agents-mcp` components. Only the
+gateway ConfigMap and the `bff` and `agentservice` Deployments were applied, so the live `identity-config` and the
+other images stay as they were. The NLWeb pods (`nlweb`, `llmmeter`, `qdrant`) still run, unused.
+
+The test agent's public identity is served at `https://poppy-agent-anguilla.encore.pingidentity.com`
+(`src/bff/e2e/poppy-test-agent.yaml`). Results against the live shop:
+
+- Validator, foundation and interfaces: 24 passed, 0 failed. The first run, before `17-poppy.json` took the
+  browser-session paths, failed `web.form-without-cookie`: the shop route's OIDC filter added `__Host-gateway`.
+- `poppy_agent.mjs --cart`: 16 of 16, including the joined browser's cart page showing what the agent added.
+- `e2e.py`: anonymous browsing, guest checkout, the agent journey and the Poppy checks pass. The member part was not
+  run (it signs up a member in the identity provider).
+
 ## Not done
 
 - Sign-in for agents (an issuer that accepts client metadata documents and `private_key_jwt`, scopes,
   `poppy:browser-sign-in`). Deferred.
 - A Company Agent (conversations), the tasks endpoint, extensions (Operations, UCP), and Web Bot Auth signatures.
 - Ending Sessions explicitly (`session_ended`) and refusing a replayed `jti`; both are optional (MAY).
-- Not yet deployed: needs new `bff` and `agentservice` images, and a hosted test identity to run the validator and
-  `poppy_agent.mjs --cart` against the live shop.
+- A join by a browser already signed in as a member is covered by a unit test behind gateway mode, not yet live.

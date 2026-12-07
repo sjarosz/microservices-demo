@@ -41,6 +41,8 @@ personalization and membership rewards. See [docs/identity.md](docs/identity.md)
 - 2026-12-07 (`poppy`): the BFF is a Poppy Company with signed-out Sessions: `/.well-known/poppy.json`, Session
   verification on `/mcp`, browser join at `/poppy/browser-session` (`src/bff/poppy.go`, `poppyjwt.go`).
   agentservice uses a verified Session's cart (`X-Poppy-Cart`); gateway route `17-poppy.json`; `docs/poppy.md`.
+- 2026-12-07 (`poppy`): deployed to `anguilla`; route `17-poppy.json` also takes discovery and the browser-session
+  page and form, off the shop route, whose OIDC filter set a gateway cookie on them.
 
 ## Open questions
 
