@@ -1,8 +1,7 @@
 # Poppy sign-in: findings and plan
 
 Status: Phase 0 read-only checks done; step 1 (issuer and checkout challenge) deployed to `anguilla` 2026-12-07.
-Branch `poppy-signin`, from `poppy` (`b622dc18`). Beyond step 1,
-and nothing in AIC has been changed.
+Branch `poppy-signin`, from `poppy` (`b622dc18`). Nothing in AIC has been changed.
 
 Goal: a personal agent such as Muse shops the store signed out until checkout. At checkout the person signs in, or
 registers first if they have no account, and the agent is registered in AIC and linked to them. After that the
