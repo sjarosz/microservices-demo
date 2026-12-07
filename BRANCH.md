@@ -1,6 +1,9 @@
-# Branch: `identity`
+# Branch: `webmcp`
 
-Starter notes for this branch. Update them as the work takes shape.
+Branched from `identity` (`0dff9009`) on 2026-12-07. Purpose: make the shop usable by browser and
+computer-use agents: JSON-LD on product and home pages, and WebMCP tools registered by an injected script, behind a
+check that the browser supports them. The NLWeb work is on branch `nlweb`, the Poppy work on `poppy`. The rest of
+this file describes the `identity` branch this one starts from.
 
 ## What this branch is for
 
