@@ -49,6 +49,14 @@ var toolList = []tool{
 		schema(nil, map[string]any{}), cartWrite},
 }
 
+// checkoutWithAccount is listed when CHECKOUT_SIGNIN=on, with the BFF's POPPY_ISSUER set: the BFF answers a
+// signed-out call with a sign-in challenge (docs/poppy-signin.md).
+var checkoutWithAccount = tool{"checkout", "Check out with the person's account", "Check out the cart you prepared " +
+	"with the person's shop account. The shop first asks you to sign the person in, or they create an account. " +
+	"Then they choose whether you place the order with their saved card, after they confirm the total, or open the " +
+	"cart in your browser signed in as them, where they place it.",
+	schema(nil, map[string]any{}), map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}}
+
 // call runs one tool. known is false for a name that is not a tool.
 func (a *app) call(ctx context.Context, cartID, name string, raw json.RawMessage) (out any, known bool, err error) {
 	var args struct {
@@ -94,6 +102,11 @@ func (a *app) call(ctx context.Context, cartID, name string, raw json.RawMessage
 		}
 		v, err := a.shop.viewCart(ctx, cartID)
 		return v, true, err
+	case "checkout":
+		// A Poppy request gets here only signed in, which the shop does not accept yet: the BFF answers a signed-out
+		// checkout with a sign-in challenge. Other MCP clients have no way to sign in here.
+		return nil, true, errors.New("checking out with the person's account needs a personal agent that signs " +
+			"them in with the Personal Agent Protocol (/.well-known/poppy.json); use checkout_link instead")
 	case "checkout_link":
 		v, err := a.shop.viewCart(ctx, cartID)
 		if err != nil {

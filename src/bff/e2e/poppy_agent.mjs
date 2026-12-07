@@ -88,12 +88,38 @@ const joinURL = doc.web?.browser_session_endpoint;
 check("discovery: poppy.json is served for this host, version 1.0",
     docRes.status === 200 && doc.protocol_version === "1.0" && doc.organization?.domain === host, `${docRes.status}`);
 check("discovery: it lists the MCP server and the browser-session endpoint", !!mcpURL && !!joinURL);
+// Protected resource metadata names the issuer, if the shop has one (3.2). The issuer is then the Company's
+// identifier, and Session JWTs are addressed to it.
 const prm = await fetch(`${SHOP}/.well-known/oauth-protected-resource`);
-check("discovery: no protected resource metadata, so no issuer: signed-out Sessions only", prm.status === 404,
-    `${prm.status}`);
+let issuer = null;
+if (prm.status === 404) {
+    check("discovery: no protected resource metadata, so no issuer: signed-out Sessions only", true);
+} else {
+    const m = prm.ok ? await prm.json() : {};
+    issuer = m.authorization_servers?.length === 1 ? m.authorization_servers[0] : null;
+    check("discovery: protected resource metadata for the domain names one issuer",
+        prm.status === 200 && m.resource === `https://${host.toLowerCase()}` && !!issuer, JSON.stringify(m).slice(0, 200));
+    const mm = await (await fetch(`${SHOP}/.well-known/oauth-protected-resource/mcp`)).json().catch(() => ({}));
+    check("discovery: the MCP server's metadata names the same issuer",
+        mm.resource === mcpURL && mm.authorization_servers?.[0] === issuer, JSON.stringify(mm).slice(0, 200));
+    check("discovery: poppy.json describes scopes, with hints, and poppy:browser-sign-in",
+        !!doc.auth?.scopes?.["poppy:browser-sign-in"] && !!doc.auth?.scope_hints?.["orders:write"]?.changes);
+    // What a strict personal agent checks next (3.2): the issuer's RFC 8414 metadata lists this domain. Reported,
+    // not counted: it is the issuer's to fix (docs/poppy-signin.md, check 0.1).
+    if (issuer) {
+        const u = new URL(issuer);
+        const asm = await fetch(`${u.origin}/.well-known/oauth-authorization-server${u.pathname.replace(/\/$/, "")}`);
+        const a = asm.ok ? await asm.json().catch(() => ({})) : {};
+        const listed = (a.protected_resources || []).some((r) => r.toLowerCase() === `https://${host.toLowerCase()}`);
+        const found = asm.ok ? `issuer ${a.issuer === issuer ? "matches" : "does not match"}, ` +
+            `${listed ? "lists" : "does not list"} this domain` : `not found (${asm.status})`;
+        console.log(`note  issuer metadata (RFC 8414): ${found}` +
+            (listed ? "" : ": a strict personal agent stops here before signing in"));
+    }
+}
 if (!mcpURL || !joinURL) process.exit(1);
 
-const aud = `https://${host.toLowerCase()}`;
+const aud = issuer || `https://${host.toLowerCase()}`;
 const userID = config.user_ids?.[aud] || `usr_${rand()}`;
 const session = { aud, sid: rand(), sub: userID };
 
@@ -140,8 +166,16 @@ r = await mcp("ping", null, { headers: { "Poppy-Version": null } });
 check("mcp: a request without Poppy-Version is refused with version_unsupported",
     r.res.status === 400 && r.body?.error === "version_unsupported", `${r.res.status}`);
 r = await mcp("ping", null, { headers: { Authorization: "Bearer not-a-token" } });
-check("mcp: an access token is refused (the shop offers agents no sign-in)",
+check("mcp: an access token is refused (the shop doesn't accept tokens yet)",
     r.res.status === 401 && /invalid_token/.test(r.res.headers.get("www-authenticate") || ""), `${r.res.status}`);
+
+if (issuer) {
+    r = await mcp("tools/call", { name: "checkout", arguments: {} });
+    const challenge = r.res.headers.get("www-authenticate") || "";
+    check("mcp: a signed-out checkout asks for sign-in: 401, the scopes and the MCP server's metadata",
+        r.res.status === 401 && /scope="[^"]*orders:write/.test(challenge) && /resource_metadata="/.test(challenge) &&
+        !/error=/.test(challenge), `${r.res.status} ${challenge}`);
+}
 
 if (withCart) {
     r = await mcp("tools/call", { name: "add_to_cart", arguments: { product_id: PRODUCT, quantity: 1 } });

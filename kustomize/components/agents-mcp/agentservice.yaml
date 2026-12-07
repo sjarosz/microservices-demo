@@ -67,6 +67,12 @@ spec:
             configMapKeyRef:
               name: identity-config
               key: PUBLIC_URL
+        - name: CHECKOUT_SIGNIN
+          valueFrom:
+            configMapKeyRef:
+              name: identity-config
+              key: CHECKOUT_SIGNIN
+              optional: true
         - name: INTERNAL_API_TOKEN
           valueFrom:
             secretKeyRef:

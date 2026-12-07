@@ -131,13 +131,27 @@ func main() {
 			b.poppy = newPoppy(cfg, os.Getenv("REDIS_ADDR"), os.Getenv("INTERNAL_API_TOKEN"))
 			mcp = b.poppy.mcp(mcp)
 			mux.HandleFunc("GET /.well-known/poppy.json", b.poppy.serveDocument)
-			// No issuer for agents: no protected resource metadata, for the domain or the MCP server (3.2, 7).
-			mux.HandleFunc("GET /.well-known/oauth-protected-resource", http.NotFound)
+			if b.poppy.issuer != "" {
+				// The issuer for agents, for the domain and for the MCP server (3.2, 7).
+				mux.HandleFunc("GET /.well-known/oauth-protected-resource",
+					b.poppy.resourceMetadata("https://"+b.poppy.domain))
+				mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp",
+					b.poppy.resourceMetadata(b.poppy.public+"/mcp"))
+				log.Printf("poppy: sign-in names the issuer %s; Session JWTs are addressed to it", b.poppy.issuer)
+			} else {
+				// No issuer for agents: no protected resource metadata, for the domain or the MCP server (3.2, 7).
+				mux.HandleFunc("GET /.well-known/oauth-protected-resource", http.NotFound)
+			}
 			mux.HandleFunc("GET /.well-known/oauth-protected-resource/{rest...}", http.NotFound)
 			mux.HandleFunc("GET /poppy/browser-session", b.browserSessionPage)
 			mux.HandleFunc("POST /poppy/browser-session", b.joinBrowserSession)
 			mux.HandleFunc("POST /poppy/browser-session/authorize", b.authorizeBrowserSession)
-			log.Printf("poppy: /.well-known/poppy.json for %s, signed-out Sessions only", b.poppy.verify.audience)
+			mode := "signed-out Sessions only"
+			if b.poppy.issuer != "" {
+				mode = "signed-out Sessions, and a sign-in challenge at checkout"
+			}
+			log.Printf("poppy: /.well-known/poppy.json for %s, Company identifier %s: %s", b.poppy.domain,
+				b.poppy.verify.audience, mode)
 		}
 		mux.Handle("/mcp", mcp)
 	}

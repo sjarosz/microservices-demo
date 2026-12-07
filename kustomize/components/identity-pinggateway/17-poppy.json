@@ -1,7 +1,7 @@
 {
   "name": "17-poppy",
-  "comment": "Poppy (the Personal Agent Protocol): discovery, and joining an agent's browser to its Session. None of these use the gateway's sign-in: the agent's request to authorize a code carries a signed Poppy-Session header that the BFF verifies, and the browser's page and form must set no cookie but the BFF's own (spec 6), so they stay off 20-shop, whose OIDC filter gives every response the gateway's session cookie. The BFF tells a signed-in browser by its own session cookie. Each client address gets a rate, as for /mcp.",
-  "condition": "${request.uri.path == '/.well-known/poppy.json' or request.uri.path == '/poppy/browser-session' or request.uri.path == '/poppy/browser-session/authorize'}",
+  "comment": "Poppy (the Personal Agent Protocol): discovery (poppy.json and, with POPPY_ISSUER, protected resource metadata), and joining an agent's browser to its Session. None of these use the gateway's sign-in: the agent's request to authorize a code carries a signed Poppy-Session header that the BFF verifies, and the browser's page and form must set no cookie but the BFF's own (spec 6), so they stay off 20-shop, whose OIDC filter gives every response the gateway's session cookie. The BFF tells a signed-in browser by its own session cookie. Each client address gets a rate, as for /mcp.",
+  "condition": "${request.uri.path == '/.well-known/poppy.json' or request.uri.path == '/poppy/browser-session' or request.uri.path == '/poppy/browser-session/authorize' or request.uri.path == '/.well-known/oauth-protected-resource' or request.uri.path == '/.well-known/oauth-protected-resource/mcp'}",
   "handler": {
     "type": "Chain",
     "config": {

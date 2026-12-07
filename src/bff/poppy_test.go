@@ -163,7 +163,7 @@ func newTestBFF(t *testing.T, a *testAgent) (b *BFF, h http.Handler, last func()
 	cfg := config{publicURL: public, sessionTTL: 8 * time.Hour}
 	b = &BFF{cfg: cfg, sessions: newSessionStore("")}
 	b.poppy = &poppy{verify: newPoppyVerifier(public, true, a.roots()), store: newKVStore(""), ttl: 2 * time.Hour,
-		public: "https://shop.test", internal: "internal-secret"}
+		public: "https://shop.test", internal: "internal-secret", domain: "shop.test"}
 	var seen *http.Request
 	backend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { seen = r.Clone(r.Context()) })
 	mux := http.NewServeMux()

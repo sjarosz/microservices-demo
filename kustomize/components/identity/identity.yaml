@@ -26,6 +26,10 @@ data:
   OIDC_SCOPES: "openid profile email"
   # Authorization parameters that open the provider's sign-up page ("Initiating User Registration via OpenID Connect").
   OIDC_REGISTER_PARAMS: "prompt=create"
+  # Poppy sign-in for personal agents (docs/poppy-signin.md): the OAuth issuer agents sign people in with, usually
+  # OIDC_ISSUER exactly. Empty = signed-out Sessions only. With agents-mcp, CHECKOUT_SIGNIN=on lists the checkout tool.
+  POPPY_ISSUER: ""
+  CHECKOUT_SIGNIN: "off"
 ---
 apiVersion: apps/v1
 kind: Deployment

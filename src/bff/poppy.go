@@ -49,6 +49,8 @@ type poppy struct {
 	ttl      time.Duration // how long a Session lasts without use; its cookies never outlive it
 	public   string        // PUBLIC_URL without a trailing slash
 	internal string        // INTERNAL_API_TOKEN, which agentservice checks before it trusts poppyCartHeader
+	domain   string        // organization.domain
+	issuer   string        // POPPY_ISSUER, the shop's OAuth issuer for agents; empty = signed-out Sessions only
 }
 
 // poppySession is the shop's record of one Session, found by client_id, sid and User ID (5.3 step 4).
@@ -83,8 +85,18 @@ func newPoppy(cfg config, redisAddr, internalToken string) *poppy {
 	if allowPrivate {
 		log.Print("poppy: client metadata may be fetched from private addresses (testing only)")
 	}
+	issuer, err := issuerFromEnv(os.Getenv("POPPY_ISSUER"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	verify := newPoppyVerifier(cfg.publicURL, allowPrivate, roots)
+	if issuer != "" {
+		verify.audience = issuer // the Company's identifier is its issuer when it has one (3.2)
+	}
 	return &poppy{
-		verify:   newPoppyVerifier(cfg.publicURL, allowPrivate, roots),
+		verify:   verify,
+		domain:   companyDomain(cfg.publicURL),
+		issuer:   issuer,
 		store:    newKVStore(redisAddr),
 		ttl:      cfg.sessionTTL,
 		public:   strings.TrimRight(cfg.publicURL.String(), "/"),
@@ -95,11 +107,11 @@ func newPoppy(cfg config, redisAddr, internalToken string) *poppy {
 // --- discovery ----------------------------------------------------------------------------------------------------
 
 func (p *poppy) document() map[string]any {
-	return map[string]any{
+	d := map[string]any{
 		"protocol_version": "1.0",
 		"organization": map[string]any{
 			"name":     "Online Boutique",
-			"domain":   strings.TrimPrefix(p.verify.audience, "https://"),
+			"domain":   p.domain,
 			"logo_uri": p.public + "/static/icons/Hipster_NavLogo.svg",
 		},
 		"apis": []any{map[string]any{
@@ -110,6 +122,15 @@ func (p *poppy) document() map[string]any {
 		}},
 		"web": map[string]any{"browser_session_endpoint": p.public + "/poppy/browser-session"},
 	}
+	if p.issuer != "" {
+		d["auth"] = authDocument()
+		// The website can't apply scopes, so a signed-in browser has the account's full access there (6).
+		d["web"].(map[string]any)["unscoped"] = true
+		d["apis"].([]any)[0].(map[string]any)["description"] = "Search the catalog, look at products and fill the " +
+			"Session's cart, signed out. Checking out needs the person's account: the checkout tool asks you to sign " +
+			"them in (or they create an account), then they choose whether you place the order or open it in your browser."
+	}
+	return d
 }
 
 func (p *poppy) serveDocument(w http.ResponseWriter, _ *http.Request) {
@@ -150,6 +171,10 @@ func (p *poppy) open(ctx context.Context, id *poppyIdentity) (string, *poppySess
 // an access token is refused as OAuth says (section 7): the token cannot be valid here.
 func (p *poppy) session(w http.ResponseWriter, r *http.Request) (string, *poppySession, bool) {
 	id, perr := p.verify.verify(r.Context(), r)
+	if perr == nil && r.Header.Get("Authorization") != "" && p.issuer != "" {
+		p.challenge(w, true)
+		return "", nil, false
+	}
 	if perr == nil && r.Header.Get("Authorization") != "" {
 		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token", error_description="this shop offers personal agents signed-out Sessions only"`)
 		writeJSONError(w, http.StatusUnauthorized, "invalid_token", "")
@@ -196,6 +221,13 @@ func (p *poppy) mcp(next http.Handler) http.Handler {
 		if !ok {
 			return
 		}
+		call := mcpCall(r)
+		if p.issuer != "" && call == checkoutTool {
+			log.Printf("poppy: %s %s %s %s session %s: sign-in challenge", s.ClientID, r.Method, r.URL.Path, call,
+				short(s.CartID))
+			p.challenge(w, false)
+			return
+		}
 		for k := range r.Header {
 			if strings.HasPrefix(k, poppyHeaderPrefix) {
 				r.Header.Del(k)
@@ -203,7 +235,7 @@ func (p *poppy) mcp(next http.Handler) http.Handler {
 		}
 		r.Header.Set(poppyCartHeader, s.CartID)
 		r.Header.Set(internalTokenHdr, p.internal)
-		log.Printf("poppy: %s %s %s %s session %s", s.ClientID, r.Method, r.URL.Path, mcpCall(r), short(s.CartID))
+		log.Printf("poppy: %s %s %s %s session %s", s.ClientID, r.Method, r.URL.Path, call, short(s.CartID))
 		next.ServeHTTP(w, r)
 	})
 }

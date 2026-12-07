@@ -24,7 +24,7 @@ const (
 	sessionHdr = "Mcp-Session-Id"
 )
 
-const instructions = "This is the Online Boutique shop. You can search the catalog, look at products and prepare a " +
+var instructions = "This is the Online Boutique shop. You can search the catalog, look at products and prepare a " +
 	"cart for the person you are helping. You cannot sign in, pay or place an order. When the cart is ready, call " +
 	"checkout_link and give that link to the person: they open it in their browser, review the cart and check out " +
 	"themselves. A personal agent using the Personal Agent Protocol (/.well-known/poppy.json) can instead join its " +

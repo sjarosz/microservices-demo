@@ -42,6 +42,12 @@ func dial(addr string) *grpc.ClientConn {
 }
 
 func main() {
+	if os.Getenv("CHECKOUT_SIGNIN") == "on" {
+		toolList = append(toolList, checkoutWithAccount)
+		instructions += " A personal agent using the Personal Agent Protocol can also check out with the person's " +
+			"account: call checkout, and the shop asks you to sign the person in first."
+		log.Print("checkout with the person's account is listed (CHECKOUT_SIGNIN=on)")
+	}
 	a := &app{
 		shop: &shop{
 			cart:      pb.NewCartServiceClient(dial(env("CART_SERVICE_ADDR", "cartservice:7070"))),

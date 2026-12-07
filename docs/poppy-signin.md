@@ -1,6 +1,6 @@
 # Poppy sign-in: findings and plan
 
-Status: plan, Phase 0 read-only checks done (see Phase 0 results), nothing built. Branch `poppy-signin`, from `poppy` (`b622dc18`), 2026-12-07. Nothing here is deployed,
+Status: Phase 0 read-only checks done; step 1 (issuer and checkout challenge) built and tested locally, not deployed. Branch `poppy-signin`, from `poppy` (`b622dc18`), 2026-12-07. Nothing here is deployed,
 and nothing in AIC has been changed.
 
 Goal: a personal agent such as Muse shops the store signed out until checkout. At checkout the person signs in, or
@@ -139,12 +139,39 @@ Sources:
 
 | # | Result | Status |
 |---|---|---|
-| 0.1 | `/.well-known/oauth-authorization-server` at the tenant's root returns the `alpha` realm's metadata, but the issuer has a path, so RFC 8414 puts its metadata at `/.well-known/oauth-authorization-server/am/oauth2/realms/root/realms/alpha`, which is 404. So is every other variant tried. No metadata has `protected_resources`, and the docs never mention it. A custom domain is per realm, with discovery at the custom domain's root. The docs require a CNAME straight to the tenant and say nothing of a reverse proxy in front, so option A is unproven at best. | **Blocked.** Ask Ping's AIC team for `protected_resources` (and RFC 8414 at the path form). Meanwhile, publish our protected resource metadata and see whether Muse tries to sign in anyway: harmless if it refuses. |
+| 0.1 | `/.well-known/oauth-authorization-server` at the tenant's root returns the `alpha` realm's metadata, but the issuer has a path, so RFC 8414 puts its metadata at `/.well-known/oauth-authorization-server/am/oauth2/realms/root/realms/alpha`, which is 404. So is every other variant tried. No metadata has `protected_resources`, and the docs never mention it. A custom domain is per realm, with discovery at the custom domain's root. The docs require a CNAME straight to the tenant and say nothing of a reverse proxy in front, so option A is unproven at best. | **Blocked.** Ask Ping's AIC team for `protected_resources` (and RFC 8414 at the path form). Option A (a custom domain fronted by PingGateway) is dropped: the DNS can't point at our ingress. Meanwhile, the BFF publishes our protected resource metadata (step 1 below) to see whether Muse tries to sign in anyway. |
 | 0.2 | A CIMD profile has URL patterns (https, wildcard paths, no wildcard ports), a metadata override deny list and SSRF protection. Scopes can only be pinned by adding `scope` to the deny list, so the profile's scope wins; there is no allow-list. `grant_types` is the document's intersected with the realm's; default `authorization_code`. CIMD clients authenticate with `private_key_jwt` or mTLS. The docs don't say which `aud` is accepted, which journey is used, or how consent and lifetimes are set. `prompt=consent` is in the realm's `prompt_values_supported`. Live: an authorize or PAR request with our test agent's `client_id` gets `invalid_client`, so no profile matches it today. | Configurable. Needs a profile (an AIC change) to test `aud` with `:443`, consent and refresh. |
 | 0.3 | The docs don't mention `resource` or token audience. | Test after 0.2. Fallback: publish only the domain's metadata. |
 | 0.4 | The Scripted Decision node has an `oauthApplication` binding (next-generation scripts only) with `getRequestProperties()` (`client_id`, `scope`, `redirect_uri`) and `getClientProperties()`; the docs don't say whether it works for CIMD clients. The `openidm` binding can create, query and patch IDM objects. Custom managed object types are supported, with at most 10 custom relationships per object. Relationship properties (`_refProperties`) aren't mentioned. | Likely workable. Test: a journey script that reads a CIMD `client_id` and creates a `shopAgent` with an owner link. |
 | 0.5 | The realm lists `introspection_endpoint`. Introspecting needs a client allowed to introspect, such as one with `am-introspect-all-tokens`, which the realm offers. | Workable. Needs that client: an AIC change. |
 | DPoP | Not advertised; tokens will be Bearer. | Fine. |
+
+#### Step 1, built (not deployed): name the issuer and challenge at checkout
+
+- **BFF, with `POPPY_ISSUER` set:**
+  - serves `/.well-known/oauth-protected-resource` (resource `https://{domain}`) and
+    `/.well-known/oauth-protected-resource/mcp` (resource `{public}/mcp`), each naming the issuer;
+  - `poppy.json` gains `auth.scopes`, `auth.scope_hints` and `web.unscoped: true`;
+  - Session JWTs must be addressed to the issuer, now the Company's identifier (3.2);
+  - `tools/call checkout` signed out gets `401` with
+    `WWW-Authenticate: Bearer resource_metadata="…/mcp", scope="checkout:read orders:write poppy:browser-sign-in"`
+    and never reaches agentservice;
+  - a request with an access token still gets `401 invalid_token`.
+  Code: `src/bff/poppy_signin.go`.
+- **agentservice, with `CHECKOUT_SIGNIN=on`:** lists a `checkout` tool.
+- **Configuration:**
+  - both settings are in ConfigMap `identity-config`, empty and `off` by default;
+  - route `17-poppy` takes the metadata paths, off `20-shop`'s sign-in cookie.
+- **Tested locally**, against `anguilla`'s stock services with AIC's real issuer: `poppy_agent.mjs --cart` passed every
+  check, including the challenge. Its note confirms what a strict agent would see: the issuer's RFC 8414 metadata is
+  not found.
+- **To try with Muse:**
+  - set `POPPY_ISSUER` to `OIDC_ISSUER` and `CHECKOUT_SIGNIN=on` in `anguilla`;
+  - deploy the new `bff` and `agentservice` images and the route;
+  - ask Muse to check out.
+
+  Expected: Muse refuses before sign-in (check 0.1). If it goes on to AIC, it gets `invalid_client` until a CIMD
+  profile matches `https://muse.ai/*` (Phase 1).
 
 ### Phase 1: AIC configuration
 
