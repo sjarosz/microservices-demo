@@ -37,6 +37,7 @@ type BFF struct {
 	customer *customerClient
 	oidc     *oidcClient
 	proxy    *httputil.ReverseProxy
+	assets   *pageAssets // what decorate links from the pages (decorate.go)
 }
 
 func env(key, def string) string {
@@ -83,6 +84,7 @@ func main() {
 	b := &BFF{
 		cfg:      cfg,
 		sessions: newSessionStore(os.Getenv("REDIS_ADDR")),
+		assets:   newPageAssets(),
 		customer: &customerClient{base: env("CUSTOMER_SERVICE_ADDR", "http://customerservice:8080"),
 			token: os.Getenv("INTERNAL_API_TOKEN")},
 	}
@@ -105,6 +107,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /bff/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /bff/api/order/{id}", b.orderResult)
+	mux.HandleFunc("GET /bff/assets/{file}", b.assets.serve)
 	mux.HandleFunc("GET /auth/login", b.login)
 	mux.HandleFunc("GET /auth/register", b.login)
 	mux.HandleFunc("GET /auth/callback", b.callback)
