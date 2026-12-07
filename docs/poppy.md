@@ -101,6 +101,9 @@ leaves signed-out MCP Sessions to be checked by hand, which `poppy_agent.mjs` do
 
 ### Live, in `anguilla`
 
+Since 2026-12-07 (branch `poppy-signin`), the shop names AIC as its issuer and asks an agent to sign the person in at
+checkout: [poppy-signin.md](poppy-signin.md). Session JWTs are now addressed to the issuer.
+
 Deployed 2026-12-07 to `https://boutique-anguilla.encore.pingidentity.com`: `bff:poppy-0.1.1` and
 `agentservice:poppy-0.1.0` (GHCR), with the `identity`, `identity-pinggateway` and `agents-mcp` components. Only the
 gateway ConfigMap and the `bff` and `agentservice` Deployments were applied, so the live `identity-config` and the

@@ -1,6 +1,7 @@
 # Poppy sign-in: findings and plan
 
-Status: Phase 0 read-only checks done; step 1 (issuer and checkout challenge) built and tested locally, not deployed. Branch `poppy-signin`, from `poppy` (`b622dc18`), 2026-12-07. Nothing here is deployed,
+Status: Phase 0 read-only checks done; step 1 (issuer and checkout challenge) deployed to `anguilla` 2026-12-07.
+Branch `poppy-signin`, from `poppy` (`b622dc18`). Beyond step 1,
 and nothing in AIC has been changed.
 
 Goal: a personal agent such as Muse shops the store signed out until checkout. At checkout the person signs in, or
@@ -181,7 +182,7 @@ AM 9.0.0-SNAPSHOT (2026-11-04 build); realm `alpha`. Exports are in the session 
   OAuth 2.0 > CIMD Profiles); the live `invalid_client` shows none matches our test agent.
 - Dynamic client registration is off (`allowDynamicRegistration: false`), which CIMD does not need.
 
-: name the issuer and challenge at checkout
+#### Step 1: name the issuer and challenge at checkout (deployed)
 
 - **BFF, with `POPPY_ISSUER` set:**
   - serves `/.well-known/oauth-protected-resource` (resource `https://{domain}`) and
@@ -200,10 +201,17 @@ AM 9.0.0-SNAPSHOT (2026-11-04 build); realm `alpha`. Exports are in the session 
 - **Tested locally**, against `anguilla`'s stock services with AIC's real issuer: `poppy_agent.mjs --cart` passed every
   check, including the challenge. Its note confirms what a strict agent would see: the issuer's RFC 8414 metadata is
   not found.
-- **To try with Muse:**
-  - set `POPPY_ISSUER` to `OIDC_ISSUER` and `CHECKOUT_SIGNIN=on` in `anguilla`;
-  - deploy the new `bff` and `agentservice` images and the route;
-  - ask Muse to check out.
+- **Deployed 2026-12-07 to `anguilla`:**
+  - images: `bff`, `frontend` and `agentservice` `:signin-0.1.0` (GHCR), together, because the frontend's
+    templates are stock again;
+  - `identity-config` gains `POPPY_ISSUER` (equal to `OIDC_ISSUER`) and `CHECKOUT_SIGNIN=on`;
+  - the gateway ConfigMap and the three Deployments were applied from the `identity`, `identity-pinggateway` and
+    `agents-mcp` components.
+
+  Live, `poppy_agent.mjs --cart` passed every check, including the sign-in challenge, and the BFF logged each step.
+  To undo: set `POPPY_ISSUER` empty and `CHECKOUT_SIGNIN=off`, then restart `bff` and `agentservice`.
+- **To try with Muse:** ask Muse to check out, and watch
+  `kubectl -n anguilla logs deploy/bff -c server -f | grep poppy`.
 
   Expected: Muse refuses before sign-in (check 0.1). If it goes on to AIC, it gets `invalid_client` until a CIMD
   profile matches `https://muse.ai/*` (Phase 1).
