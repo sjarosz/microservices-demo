@@ -1,5 +1,8 @@
 # Branch: `poppy`
 
+> Branch `poppy-signin` starts from `poppy` to add agent sign-in at checkout with AIC. So far it holds
+> only the findings and plan: [docs/poppy-signin.md](docs/poppy-signin.md).
+
 Branched from `identity` (`0dff9009`) on 2026-12-07, with phase 2 of the `CUA` work (`/mcp` and the hand-off)
 cherry-picked and NLWeb left out. Purpose: make the shop a Company under Poppy, the Personal Agent Protocol
 (https://personalagentprotocol.org), so personal agents such as Muse find `/mcp` and hand off to a browser.

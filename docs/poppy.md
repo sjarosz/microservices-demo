@@ -118,7 +118,8 @@ The test agent's public identity is served at `https://poppy-agent-anguilla.enco
 ## Not done
 
 - Sign-in for agents (an issuer that accepts client metadata documents and `private_key_jwt`, scopes,
-  `poppy:browser-sign-in`). Deferred.
+  `poppy:browser-sign-in`). Planned on branch `poppy-signin`: findings, decisions and plan in
+  [poppy-signin.md](poppy-signin.md).
 - A Company Agent (conversations), the tasks endpoint, extensions (Operations, UCP), and Web Bot Auth signatures.
 - Ending Sessions explicitly (`session_ended`) and refusing a replayed `jti`; both are optional (MAY).
 - A join by a browser already signed in as a member is covered by a unit test behind gateway mode, not yet live.

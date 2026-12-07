@@ -1,0 +1,207 @@
+# Poppy sign-in: findings and plan
+
+Status: plan, not built. Branch `poppy-signin`, from `poppy` (`b622dc18`), 2026-12-07. Nothing here is deployed,
+and nothing in AIC has been changed.
+
+Goal: a personal agent such as Muse shops the store signed out until checkout. At checkout the person signs in, or
+registers first if they have no account, and the agent is registered in AIC and linked to them. After that the
+person chooses, each time, whether the agent places the order or opens it in a browser for them.
+
+## Findings
+
+### Muse uses the shop's Poppy interface (2026-12-07)
+
+Muse 15.1 (macOS app, with a Chrome extension bridge) was asked to shop at
+`boutique-anguilla.encore.pingidentity.com`. It used `/mcp`, not the website's forms:
+
+- The BFF's Redis held two Poppy Session records with `client_id` `https://muse.ai/poppy/agent.json`. The BFF writes
+  one only after verifying a Session JWT: the delegation, the signature against Muse's `jwks_uri`, `aud`, `htu` and
+  `Poppy-Version`. A browser posting forms never creates one.
+- One Session's cart held `OLJCESPC7Z`. That cart ID is made by the BFF and reachable only from an MCP call with the
+  Session's header or from a browser that joined the Session. No browser session pointed at it, so `add_to_cart`
+  over MCP filled it.
+- Muse did not join a browser in that run.
+- Nothing showed in the logs because the BFF logged only refusals, and PingGateway and agentservice log no successful
+  requests. The ingress controller's logs are not readable with our access. `b622dc18` now logs each accepted
+  request: agent, JSON-RPC call and tool, and the first 8 characters of the Session's cart ID. This is not deployed
+  yet.
+
+Muse's client metadata (`https://muse.ai/poppy/agent.json`) is a Client ID Metadata Document (CIMD) ready for
+sign-in:
+
+- `redirect_uris` `https://muse.ai/api/hatch/oauth/callback`
+- `grant_types` `authorization_code`, `refresh_token`
+- `token_endpoint_auth_method` `private_key_jwt`
+- `dpop_bound_access_tokens` `true`
+- `extensions.operations.version` `2`
+
+### AIC, tenant `openam-anguilla`, realm `alpha` (public metadata, 2026-12-07)
+
+The issuer is `https://openam-anguilla.forgeblocks.com:443/am/oauth2/realms/root/realms/alpha`. Note the `:443`.
+Client assertions must carry this exact string as `aud`.
+
+| Poppy needs | AIC | |
+|---|---|---|
+| CIMD clients (4.1) | `client_id_metadata_document_supported: true`; CIMD profiles per realm gate which URLs are accepted | ok |
+| `private_key_jwt` with ES256 and PS384 (4.1) | both listed | ok |
+| Authorization code + PKCE, refresh, revocation (3.2, 4.2, 4.4, 4.6) | listed, `revocation_endpoint` present | ok |
+| `iss` in the authorization response (4.2) | `authorization_response_iss_parameter_supported: true` | ok |
+| PAR (optional) | `pushed_authorization_request_endpoint` present | ok |
+| Device grant (optional) | listed | ok |
+| DPoP (optional for the Company) | no `dpop_signing_alg_values_supported` | Bearer tokens; Muse accepts them |
+| RFC 8414 metadata at `/.well-known/oauth-authorization-server/am/oauth2/realms/root/realms/alpha`, with `protected_resources` listing `https://boutique-anguilla.encore.pingidentity.com` (3.2) | 404 at both the RFC 8414 path and the path-appended form; `openid-configuration` has no `protected_resources` | **blocker** |
+| `prompt=consent` shows consent every time (4.2) | not yet checked | check |
+| `resource` (RFC 8707) puts the MCP URL in the token's audience (4.5, 7) | not yet checked | check |
+
+The RFC 8414 rule exists so one domain can't claim another Company's issuer. A Personal Agent must refuse to use a
+`poppy.json` whose issuer doesn't list the domain, so Muse should not sign in until this is solved.
+
+### The Poppy 1.0 spec on sign-in (from the spec repository, `content/versions/1.0/spec.mdx`)
+
+- Sign-in is plain OAuth. A Session is signed in on each request that carries an access token (5.4). A request
+  that needs the account and has no token gets `401` with a `scope` attribute in its challenge. A token without the
+  scope gets `403 insufficient_scope` (7). This is how checkout asks the agent to sign in.
+- Direct Sign-In: authorization code with PKCE in the person's browser, `prompt=consent`, `iss` checked, and the
+  client assertion's `aud` set to the issuer exactly (4.1, 4.2).
+- Refresh tokens are not tied to a Session. The agent stays signed in until it revokes them, or until the person
+  disconnects it in the Company's account settings, which revokes them (4.4, 5.5).
+- MCP: a token for the MCP server is requested with `resource` set to the server's `url`. An MCP server that offers
+  account access lists the issuer in its own protected resource metadata (7).
+- A browser join with an access token that has `poppy:browser-sign-in` signs the browser in as that account (6). A
+  website that can't apply scopes sets `web.unscoped: true` and describes the scope as full access.
+- Scope hints (`changes`: `none`, `reversible` or `irreversible`; `personal_data`) let the agent tell how
+  consequential a scope is (4.7).
+- User IDs are pairwise: one per person per Company, made by the agent. Agent IDs name a person's sub-agents, such
+  as a shopping and a travel agent, which share that person's account and tokens (5.1).
+
+## Decisions (2026-12-07)
+
+| Question | Decision |
+|---|---|
+| Who places the order after sign-in | Either, chosen each time: the agent with `place_order`, or the person in the agent's browser, signed in by the join |
+| What "register the agent" is | An agent record in AIC IDM linked to the person, created by a journey step on first sign-in, listed on the shop's account page with Disconnect |
+| What a linked agent may do besides checkout | See points and tier; use saved address and card summaries; order history; change preferences (reversible only) |
+| Later visits | Stay signed in with the refresh token until the person disconnects |
+| Signed-out checkout for an agent's Session | No guest checkout: the agent must sign the person in |
+
+### How agents are counted
+
+One registered agent per OAuth client, one link per person. If 10 people use Muse, AIC holds **one** `shopAgent`
+(`client_id` `https://muse.ai/poppy/agent.json`) with **ten** `owner` links. Each link carries what belongs to that
+person:
+
+- the Poppy User ID Muse uses for them at this shop;
+- the scopes they approved;
+- when they linked it, and when it was last used.
+
+A person's Agent IDs (Muse's sub-agents) share that person's link. A different assistant, with its own `client_id`,
+is a separate registered agent. Blocking Muse for everyone is one change, to the agent; disconnecting one person's
+Muse removes one link and revokes that person's tokens.
+
+## Plan
+
+### The flow
+
+1. Signed out, as today: the agent searches and fills the Session's cart over MCP.
+2. The agent calls `checkout`. Signed out, the shop answers `401` with the scopes checkout needs.
+3. The agent opens AIC's authorization endpoint with its `client_id` URL. AIC fetches the CIMD. The person signs in,
+   or picks "Create account", registers and comes back into the same flow.
+4. The first time, a journey step asks "Connect Muse to your account?" and creates the link, creating the
+   `shopAgent` record too if this is the agent's first person. Next time it finds the link and skips the step.
+5. The consent page lists the scopes. The agent gets an access token and a refresh token.
+6. `checkout` signed in returns the cart, the saved card summary and address, the total and the points the order
+   would earn, and two ways to finish:
+   - `place_order` with `confirm: true` and the quoted total: the order is placed and paid with the saved card,
+     earns points, and is marked as placed with an assistant;
+   - a signed-in browser join: the agent's browser opens the cart signed in as the person, who clicks Place Order.
+7. Later visits are signed in from the start. The account page lists "Connected assistants" with Disconnect.
+
+### Phase 0: checks on AIC (read-only first)
+
+| # | Check | If it fails |
+|---|---|---|
+| 0.1 | RFC 8414 metadata with `protected_resources` listing the shop's domain | A: an AIC custom domain on our host, behind PingGateway, which serves that one document. B: ask Ping's AIC team. Until then only our test agent, which can skip the check, signs in. |
+| 0.2 | A CIMD profile for `https://muse.ai/*` and the test agent's host, limited to our scopes; `prompt=consent`; refresh tokens; assertion `aud` equal to the issuer with `:443` | Adjust the profile, or find what AIC rejects. |
+| 0.3 | `resource=https://…/mcp` gives a token whose audience is the MCP URL | Publish only the domain's protected resource metadata, so the default token works at `/mcp` (4.5). |
+| 0.4 | A journey step can read the OAuth request's `client_id` and write a custom IDM object and relationship | The BFF creates the link on the first signed-in request, with an IDM service account. |
+| 0.5 | The BFF can introspect access tokens | Verify them as JWTs against AIC's keys, kept short-lived. |
+
+### Phase 1: AIC configuration
+
+This is an outside change, applied only after approval, and exported with Frodo into
+`kustomize/components/identity-aic-agents/` so it can be recreated.
+
+| Scope | Allows | `changes` | `personal_data` |
+|---|---|---|---|
+| `rewards:read` | points, tier, what an order earns | none | true |
+| `checkout:read` | saved address; cards as brand and last 4 | none | true |
+| `orders:read` | order history | none | true |
+| `account:write` | save an address, change preferences; no deletes | reversible | true |
+| `orders:write` | place an order with a saved card | irreversible | true |
+| `poppy:browser-sign-in` | the agent's browser, signed in, with full access on the website | irreversible | true |
+
+- A CIMD profile that allows `https://muse.ai/*` and the test agent, with only these scopes.
+- Managed object `shopAgent`, one per `client_id`: `clientId`, `name`, `logoUri`, `firstSeen`, `blocked`.
+  Relationship `owners` ↔ `alpha_user.shopAgents`. The relationship's own properties hold the person's Poppy User ID,
+  the scopes they approved, `linkedAt` and `lastUsed`.
+- Journeys:
+  - the sign-in journey gains "Connect this assistant", shown only for an OAuth request from a CIMD client;
+  - the registration journey returns into the same flow and passes the same step;
+  - website sign-in through PingGateway is unchanged.
+
+### Phase 2: BFF
+
+- `/.well-known/oauth-protected-resource` for the domain, and for `/mcp` if 0.3 passes, naming the issuer.
+  `poppy.json` gains `auth` with scope descriptions and `scope_hints`, and `web.unscoped: true`.
+- `/mcp`: the access token is validated with AIC; its `sub` stays the same within a Session (5.4). A tool-to-scope
+  map gives the challenge: `401` without a token, `403 insufficient_scope` without the scope. agentservice receives
+  a signed `X-Agent-Member` header with `sub`, scopes and `client_id`; the token itself goes no further than the BFF.
+- Browser join with a token: requires `poppy:browser-sign-in`. The browser gets a BFF session signed in as the
+  token's account and marked as assisted, which ends with the Session or on sign-out (6).
+- A joined browser that is signed out sees, in place of the checkout choice, "Ask your assistant to check out, so it
+  can sign you in". This is a decoration in the BFF; the template stays stock.
+- Account page: "Connected assistants" from the person's `shopAgent` links. Disconnect revokes the agent's tokens
+  for the person in AIC and removes the link.
+- Logs: each signed-in request adds the `sub` prefix and the scopes used.
+
+### Phase 3: agentservice (our service, not stock)
+
+| Tool | Scope | |
+|---|---|---|
+| `checkout` | needs sign-in | Signed out: the challenge. Signed in: cart, card summary, address, total, points, both ways to finish. |
+| `get_rewards` | `rewards:read` | |
+| `get_saved_details` | `checkout:read` | Never the card number |
+| `list_orders` | `orders:read` | With the assistant label |
+| `save_address`, `set_preferences` | `account:write` | |
+| `place_order` | `orders:write` | Needs `confirm: true` and the exact total `checkout` quoted. Calls the stock checkoutservice over gRPC as the frontend does, gets the card from customerservice, and records the order and points in customerservice. |
+
+### Phase 4: test agent and tests
+
+- `poppy_agent.mjs --signin`: Direct Sign-In with PKCE and a loopback redirect (4.1 allows one). The person signs in
+  in their own browser, then it checks out both ways. The test agent's `agent.json` gains `redirect_uris` and
+  `grant_types`, which means a new ConfigMap in `anguilla`.
+- Unit tests:
+  - BFF: challenges, the scope map, the signed-in join, the signed-out joined cart, the account list;
+  - agentservice: per-tool scopes, and `place_order` refusing a missing confirmation or a changed total.
+- e2e: `--signin` checks; the sign-in step needs a person or an AIC test user.
+- Live with Muse:
+  1. signed-out shopping, then checkout with sign-in, and with registration of a new email;
+  2. ordering through the agent, and through the browser;
+  3. a later visit, already signed in;
+  4. Disconnect.
+
+  Each step is checked in the BFF log and in AIC.
+
+### Approvals needed along the way
+
+- AIC changes: Phase 1, and the custom domain if 0.1 needs it.
+- Pushes to GitHub, images to GHCR, and rollouts in `anguilla`: `bff`, `agentservice`, the test agent's ConfigMap,
+  and any new ingress host.
+- Stock-app changes: none expected. If one becomes necessary, it is asked about first.
+
+### Risks
+
+- 0.1 may block Muse entirely until AIC can publish the metadata.
+- AIC accepting a client assertion with the issuer, including `:443`, as `aud` is not yet tested.
+- `place_order` lets an agent spend the person's money without a click in the browser. Limits: the irreversible scope
+  hint, AIC's consent page, and the confirmed-total guard.
