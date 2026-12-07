@@ -38,6 +38,7 @@ type BFF struct {
 	oidc     *oidcClient
 	proxy    *httputil.ReverseProxy
 	agent    *agentClient // nil = no agentservice deployed
+	poppy    *poppy       // nil = no Personal Agent Protocol (poppy.go)
 }
 
 func env(key, def string) string {
@@ -119,10 +120,23 @@ func main() {
 	mux.HandleFunc("POST /setCurrency", b.setCurrency)
 	if addr := os.Getenv("AGENT_SERVICE_ADDR"); addr != "" {
 		b.agent = newAgentClient(addr, os.Getenv("INTERNAL_API_TOKEN"))
-		mux.Handle("/mcp", newMCPProxy(mustURL("AGENT_SERVICE_ADDR", "")))
+		var mcp http.Handler = newMCPProxy(mustURL("AGENT_SERVICE_ADDR", ""))
 		mux.HandleFunc("GET /agent/cart/{code}", b.handoff)
 		mux.HandleFunc("POST /agent/cart/{code}", b.handoff)
 		log.Printf("/mcp and /agent/ are served with agentservice at %s", addr)
+		if env("POPPY", "on") != "off" {
+			b.poppy = newPoppy(cfg, os.Getenv("REDIS_ADDR"), os.Getenv("INTERNAL_API_TOKEN"))
+			mcp = b.poppy.mcp(mcp)
+			mux.HandleFunc("GET /.well-known/poppy.json", b.poppy.serveDocument)
+			// No issuer for agents: no protected resource metadata, for the domain or the MCP server (3.2, 7).
+			mux.HandleFunc("GET /.well-known/oauth-protected-resource", http.NotFound)
+			mux.HandleFunc("GET /.well-known/oauth-protected-resource/{rest...}", http.NotFound)
+			mux.HandleFunc("GET /poppy/browser-session", b.browserSessionPage)
+			mux.HandleFunc("POST /poppy/browser-session", b.joinBrowserSession)
+			mux.HandleFunc("POST /poppy/browser-session/authorize", b.authorizeBrowserSession)
+			log.Printf("poppy: /.well-known/poppy.json for %s, signed-out Sessions only", b.poppy.verify.audience)
+		}
+		mux.Handle("/mcp", mcp)
 	}
 	mux.HandleFunc("/static/", b.passThrough)
 	mux.HandleFunc("/", b.page)

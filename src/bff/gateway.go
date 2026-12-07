@@ -84,7 +84,8 @@ func (b *BFF) withGateway(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := r.Header.Get(gatewayHeader)
 		r.Header.Del(gatewayHeader) // goes no further than the BFF
-		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/bff/healthz" || r.URL.Path == "/mcp" {
+		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/bff/healthz" || r.URL.Path == "/mcp" ||
+			r.URL.Path == "/.well-known/poppy.json" || r.URL.Path == "/poppy/browser-session/authorize" {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -147,6 +147,53 @@ def agent_journey():
     check("person: pays as a guest; the agent never did", s == 200 and oid is not None, str(s))
 
 
+def poppy_checks():
+    """The Personal Agent Protocol (Poppy) without an agent identity: discovery, and refusals of requests that lack a
+    valid Session. src/bff/e2e/poppy_agent.mjs plays a whole personal agent, with an identity the shop can fetch."""
+    s, _, body, _ = Browser().request("/.well-known/poppy.json")
+    if s == 404:
+        return                                  # Poppy is not deployed (no agentservice, or POPPY=off)
+    doc = json.loads(body)
+    host = urllib.parse.urlsplit(BASE).netloc.lower()
+    apis = {a.get("type"): a.get("url") for a in doc.get("apis", [])}
+    check("poppy: poppy.json speaks for this host, version 1.0, with the MCP server and browser join",
+          doc.get("protocol_version") == "1.0" and doc.get("organization", {}).get("domain") == host
+          and apis.get("mcp") == BASE + "/mcp"
+          and doc.get("web", {}).get("browser_session_endpoint") == BASE + "/poppy/browser-session", body[:120])
+    s, _, _, _ = Browser().request("/.well-known/oauth-protected-resource")
+    check("poppy: no protected resource metadata: signed-out Sessions only", s == 404, str(s))
+
+    def post(path, data, headers):
+        req = urllib.request.Request(BASE + path, data=data, headers=headers, method="POST")
+        try:
+            r = urllib.request.urlopen(req, timeout=30)
+        except urllib.error.HTTPError as e:
+            r = e
+        raw = r.read()
+        return r.status, (json.loads(raw) if raw[:1] == b"{" else {})
+
+    mcp = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode()
+    base = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    s, d = post("/mcp", mcp, {**base, "Poppy-Version": "1.0", "Poppy-Session": "not.a.jwt"})
+    check("poppy: /mcp refuses a Session header that does not verify", s == 400 and d.get("error") == "invalid_session", str(s))
+    s, d = post("/mcp", mcp, {**base, "Poppy-Session": "not.a.jwt"})
+    check("poppy: /mcp refuses a Session without Poppy-Version", s == 400 and d.get("error") == "version_unsupported", str(s))
+
+    b = Browser()
+    s, _, page, headers = b.request("/poppy/browser-session")
+    code = re.search(r'name="code" value="(bc_[\w-]+)"', page)
+    check("poppy: the browser-session page has a one-time code, and can't be cached or framed",
+          s == 200 and code is not None and headers.get("Cache-Control") == "no-store"
+          and "frame-ancestors 'none'" in (headers.get("Content-Security-Policy") or ""), str(s))
+    if code:
+        s, d = post("/poppy/browser-session/authorize", json.dumps({"code": code.group(1)}).encode(),
+                    {"Content-Type": "application/json", "Poppy-Version": "1.0"})
+        check("poppy: only a personal agent with a valid Session can authorize the code",
+              s == 400 and d.get("error") == "invalid_session", str(s))
+        s, url, _, _ = b.request("/poppy/browser-session", {"code": code.group(1)})
+        check("poppy: an unauthorized code does not join the browser", s == 400 and "shop_session-id" not in b.cookies(), str(s))
+
+
 def main():
     b = Browser()
 
@@ -253,6 +300,7 @@ def main():
     check("deleting shop data signs the member out", url.rstrip("/") == BASE and "id-account" not in page, url[:80])
 
     agent_journey()
+    poppy_checks()
     print(f"\n{'all checks passed' if not failed else str(failed) + ' check(s) failed'} ({EMAIL})")
     return 1 if failed else 0
 

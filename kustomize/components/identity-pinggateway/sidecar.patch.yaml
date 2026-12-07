@@ -112,6 +112,9 @@ spec:
           mountPath: /var/gateway/config/routes/16-mcp.json
           subPath: 16-mcp.json
         - name: gateway-config
+          mountPath: /var/gateway/config/routes/17-poppy.json
+          subPath: 17-poppy.json
+        - name: gateway-config
           mountPath: /var/gateway/config/routes/20-shop.json
           subPath: 20-shop.json
         - name: gateway-config

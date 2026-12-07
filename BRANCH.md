@@ -3,7 +3,8 @@
 Branched from `identity` (`0dff9009`) on 2026-12-07, with phase 2 of the `CUA` work (`/mcp` and the hand-off)
 cherry-picked and NLWeb left out. Purpose: make the shop a Company under Poppy, the Personal Agent Protocol
 (https://personalagentprotocol.org), so personal agents such as Muse find `/mcp` and hand off to a browser.
-Built so far: `/mcp` (agent tools with a hand-off to the person), search by catalog keyword. The NLWeb work and
+Built so far: `/mcp` (agent tools with a hand-off to the person), search by catalog keyword, and Poppy with
+signed-out Sessions and browser join ([docs/poppy.md](docs/poppy.md)). The NLWeb work and
 the original plan are on branch `nlweb`. The rest of this file describes the `identity` branch this one starts from.
 
 ## What this branch is for
@@ -37,6 +38,9 @@ personalization and membership rewards. See [docs/identity.md](docs/identity.md)
   the BFF gains a gateway mode (`src/bff/gateway.go`) and deletes cookies with a past `Expires` as well.
 - 2026-12-07 (`poppy`, from `CUA` phase 2): `src/agentservice` and component `agents-mcp` put agent tools at `/mcp`; the BFF gains a
   hand-off page; orders carry an `assisted` flag (customerservice, one label on the frontend's account page).
+- 2026-12-07 (`poppy`): the BFF is a Poppy Company with signed-out Sessions: `/.well-known/poppy.json`, Session
+  verification on `/mcp`, browser join at `/poppy/browser-session` (`src/bff/poppy.go`, `poppyjwt.go`).
+  agentservice uses a verified Session's cart (`X-Poppy-Cart`); gateway route `17-poppy.json`; `docs/poppy.md`.
 
 ## Open questions
 

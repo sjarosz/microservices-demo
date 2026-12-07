@@ -1,0 +1,24 @@
+{
+  "name": "17-poppy",
+  "comment": "Where a personal agent (Poppy, the Personal Agent Protocol) authorizes its browser's code. Only agents call it, with a signed Poppy-Session header that the BFF verifies, so the gateway adds no identity and gives each client address a rate, as for /mcp. The browser's own steps (GET and POST /poppy/browser-session) stay on the shop route.",
+  "condition": "${request.uri.path == '/poppy/browser-session/authorize'}",
+  "handler": {
+    "type": "Chain",
+    "config": {
+      "filters": [
+        {
+          "type": "HeaderFilter",
+          "config": { "messageType": "REQUEST", "remove": [ "X-Gateway-Identity" ] }
+        },
+        {
+          "type": "ThrottlingFilter",
+          "config": {
+            "requestGroupingPolicy": "${empty request.headers['X-Forwarded-For'] ? 'direct' : request.headers['X-Forwarded-For'][0]}",
+            "rate": { "numberOfRequests": 60, "duration": "1 minute" }
+          }
+        }
+      ],
+      "handler": "Bff"
+    }
+  }
+}
