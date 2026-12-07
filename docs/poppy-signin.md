@@ -86,8 +86,9 @@ The RFC 8414 rule exists so one domain can't claim another Company's issuer. A P
 
 ### How agents are counted
 
-One registered agent per OAuth client, one link per person. If 10 people use Muse, AIC holds **one** `shopAgent`
-(`client_id` `https://muse.ai/poppy/agent.json`) with **ten** `owner` links. Each link carries what belongs to that
+One registered agent per OAuth client, one link per person. If 10 people use Muse, AIC holds **one** `alpha_aiagent`
+(`oauth2ClientId` `https://muse.ai/poppy/agent.json`) with **ten** `alpha_aiagentprivilege` records, one per person
+(see the Frodo results under Phase 0). Each carries what belongs to that
 person:
 
 - the Poppy User ID Muse uses for them at this shop;
@@ -107,7 +108,7 @@ Muse removes one link and revokes that person's tokens.
 3. The agent opens AIC's authorization endpoint with its `client_id` URL. AIC fetches the CIMD. The person signs in,
    or picks "Create account", registers and comes back into the same flow.
 4. The first time, a journey step asks "Connect Muse to your account?" and creates the link, creating the
-   `shopAgent` record too if this is the agent's first person. Next time it finds the link and skips the step.
+   `alpha_aiagent` too if this is the agent's first person. Next time it finds the link and skips the step.
 5. The consent page lists the scopes. The agent gets an access token and a refresh token.
 6. `checkout` signed in returns the cart, the saved card summary and address, the total and the points the order
    would earn, and two ways to finish:
@@ -142,7 +143,7 @@ Sources:
 | 0.1 | `/.well-known/oauth-authorization-server` at the tenant's root returns the `alpha` realm's metadata, but the issuer has a path, so RFC 8414 puts its metadata at `/.well-known/oauth-authorization-server/am/oauth2/realms/root/realms/alpha`, which is 404. So is every other variant tried. No metadata has `protected_resources`, and the docs never mention it. A custom domain is per realm, with discovery at the custom domain's root. The docs require a CNAME straight to the tenant and say nothing of a reverse proxy in front, so option A is unproven at best. | **Blocked.** Ask Ping's AIC team for `protected_resources` (and RFC 8414 at the path form). Option A (a custom domain fronted by PingGateway) is dropped: the DNS can't point at our ingress. Meanwhile, the BFF publishes our protected resource metadata (step 1 below) to see whether Muse tries to sign in anyway. |
 | 0.2 | A CIMD profile has URL patterns (https, wildcard paths, no wildcard ports), a metadata override deny list and SSRF protection. Scopes can only be pinned by adding `scope` to the deny list, so the profile's scope wins; there is no allow-list. `grant_types` is the document's intersected with the realm's; default `authorization_code`. CIMD clients authenticate with `private_key_jwt` or mTLS. The docs don't say which `aud` is accepted, which journey is used, or how consent and lifetimes are set. `prompt=consent` is in the realm's `prompt_values_supported`. Live: an authorize or PAR request with our test agent's `client_id` gets `invalid_client`, so no profile matches it today. | Configurable. Needs a profile (an AIC change) to test `aud` with `:443`, consent and refresh. |
 | 0.3 | The docs don't mention `resource` or token audience. | Test after 0.2. Fallback: publish only the domain's metadata. |
-| 0.4 | The Scripted Decision node has an `oauthApplication` binding (next-generation scripts only) with `getRequestProperties()` (`client_id`, `scope`, `redirect_uri`) and `getClientProperties()`; the docs don't say whether it works for CIMD clients. The `openidm` binding can create, query and patch IDM objects. Custom managed object types are supported, with at most 10 custom relationships per object. Relationship properties (`_refProperties`) aren't mentioned. | Likely workable. Test: a journey script that reads a CIMD `client_id` and creates a `shopAgent` with an owner link. |
+| 0.4 | The Scripted Decision node has an `oauthApplication` binding (next-generation scripts only) with `getRequestProperties()` (`client_id`, `scope`, `redirect_uri`) and `getClientProperties()`; the docs don't say whether it works for CIMD clients. The `openidm` binding can create, query and patch IDM objects. Custom managed object types are supported, with at most 10 custom relationships per object. Relationship properties (`_refProperties`) aren't mentioned. | Likely workable. Test: a journey script that reads a CIMD `client_id` and creates the agent's privilege for the signed-in person. |
 | 0.5 | The realm lists `introspection_endpoint`. Introspecting needs a client allowed to introspect, such as one with `am-introspect-all-tokens`, which the realm offers. | Workable. Needs that client: an AIC change. |
 | DPoP | Not advertised; tokens will be Bearer. | Fine. |
 
@@ -240,7 +241,7 @@ This is an outside change, applied only after approval, and exported with Frodo 
   token's account and marked as assisted, which ends with the Session or on sign-out (6).
 - A joined browser that is signed out sees, in place of the checkout choice, "Ask your assistant to check out, so it
   can sign you in". This is a decoration in the BFF; the template stays stock.
-- Account page: "Connected assistants" from the person's `shopAgent` links. Disconnect revokes the agent's tokens
+- Account page: "Connected assistants" from the person's `alpha_aiagentprivilege` records. Disconnect revokes the agent's tokens
   for the person in AIC and removes the link.
 - Logs: each signed-in request adds the `sub` prefix and the scopes used.
 
