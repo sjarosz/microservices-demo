@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-/* Sign-in, account and rewards: everything the identity (BFF) work adds to the shop's pages. */
+/* Sign-in, account and rewards: everything the identity work adds to the shop's pages. The BFF serves this file and
+   links it from every page it passes on (src/bff/decorate.go); the frontend has none of it. */
 
 header .controls .id-account {
   display: flex;

@@ -11,7 +11,11 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strings"
 	"time"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // AI agents come in through the same door as people. Two things happen here:
@@ -173,4 +177,33 @@ func newUUID() string {
 
 func newAgentClient(base, token string) *agentClient {
 	return &agentClient{base: base, token: token, http: &http.Client{Timeout: 15 * time.Second}}
+}
+
+// assistedOrders marks, on the account page's order list, the orders whose cart an AI assistant prepared. The page
+// shows each order by the first 8 characters of its ID; the label goes in that cell.
+func assistedOrders(doc *html.Node, orders []customerOrder) {
+	marked := map[string]bool{}
+	for _, o := range orders {
+		if o.Assisted && len(o.ID) >= 8 {
+			marked[o.ID[:8]] = true
+		}
+	}
+	if len(marked) == 0 {
+		return
+	}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.DataAtom == atom.Td && n.FirstChild != nil && n.FirstChild == n.LastChild &&
+			n.FirstChild.Type == html.TextNode && marked[strings.TrimSpace(n.FirstChild.Data)] &&
+			ancestor(n, atom.Table) != nil {
+			n.AppendChild(text(" "))
+			n.AppendChild(el("span", attrs("class", "id-muted",
+				"title", "An AI assistant prepared this cart; you placed the order."), text("· with an assistant")))
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
 }

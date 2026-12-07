@@ -142,6 +142,8 @@ type ctxKey struct{}
 type reqState struct {
 	session  *Session
 	checkout *checkoutIntent
+	page     pageContext  // what decorate adds to the page (decorate.go)
+	result   *orderResult // set once an order went through: the confirmation page says what it earned
 }
 
 type checkoutIntent struct {
@@ -155,10 +157,11 @@ type checkoutIntent struct {
 func (b *BFF) forward(w http.ResponseWriter, r *http.Request, s *Session, c pageContext, st *reqState) {
 	r.Header.Del(contextHeader)
 	r.Header.Set(contextHeader, b.sign(c))
+	r.Header.Del("Accept-Encoding") // pages come back plain, so decorate can read them
 	if st == nil {
 		st = &reqState{}
 	}
-	st.session = s
+	st.session, st.page = s, c
 	b.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, st)))
 }
 
@@ -328,15 +331,15 @@ func (b *BFF) checkout(w http.ResponseWriter, r *http.Request) {
 }
 
 // afterFrontend looks at what the frontend answered. Two things matter to identity: an order that went through
-// (the frontend reports it in X-Order-* headers, which are consumed here) and a product page that was viewed.
+// (the frontend reports it in X-Order-* headers, which are consumed here) and a product page that was viewed. Then
+// the page gets what identity shows on it (decorate.go).
 func (b *BFF) afterFrontend(res *http.Response) error {
 	r := res.Request
 	st, _ := r.Context().Value(ctxKey{}).(*reqState)
-	orderID := res.Header.Get("X-Order-Id")
-	total, _ := strconv.ParseFloat(res.Header.Get("X-Order-Total-Usd"), 64)
-	var items []string
+	o := orderEvent{OrderID: res.Header.Get("X-Order-Id")}
+	o.TotalUSD, _ = strconv.ParseFloat(res.Header.Get("X-Order-Total-Usd"), 64)
 	if v := res.Header.Get("X-Order-Items"); v != "" {
-		items = strings.Split(v, ",")
+		o.Items = strings.Split(v, ",")
 	}
 	for _, h := range []string{"X-Order-Id", "X-Order-Total-Usd", "X-Order-Items"} {
 		res.Header.Del(h)
@@ -346,10 +349,13 @@ func (b *BFF) afterFrontend(res *http.Response) error {
 	}
 	s := st.session
 	switch {
-	case st.checkout != nil && orderID != "":
-		s = b.recordOrder(r.Context(), s, st.checkout, orderEvent{OrderID: orderID, TotalUSD: total, Items: items})
+	case st.checkout != nil && o.OrderID != "":
+		s = b.recordOrder(r.Context(), s, st.checkout, o)
 		if _, err := b.save(res.Header, s); err != nil {
 			log.Printf("session store: %v", err)
+		}
+		if got, ok := s.Results[o.OrderID]; ok {
+			st.result = &got
 		}
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/product/"):
 		id := strings.TrimPrefix(r.URL.Path, "/product/")
@@ -359,7 +365,7 @@ func (b *BFF) afterFrontend(res *http.Response) error {
 					log.Printf("customerservice: %v", err)
 				}
 			}()
-			return nil
+			break
 		}
 		if s == nil {
 			s = &Session{}
@@ -370,7 +376,7 @@ func (b *BFF) afterFrontend(res *http.Response) error {
 			log.Printf("session store: %v", err)
 		}
 	}
-	return nil
+	return b.decorate(res, st)
 }
 
 func without(list []string, id string) []string {
