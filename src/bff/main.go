@@ -162,6 +162,10 @@ func main() {
 	if cfg.gatewayKey != nil {
 		handler = b.withGateway(mux)
 	}
+	if env("ACCESS_LOG", "on") != "off" {
+		handler = withAccessLog(handler)
+		log.Print("access log on: one line per outside request (ACCESS_LOG=off to stop)")
+	}
 	// LISTEN_ADDR narrows where the BFF listens, e.g. 127.0.0.1:8081 next to a gateway sidecar.
 	addr := env("LISTEN_ADDR", ":"+env("PORT", "8080"))
 	log.Printf("bff listening on %s, frontend %s, public %s, sessions in %s", addr, cfg.frontend, cfg.publicURL,

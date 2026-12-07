@@ -214,6 +214,20 @@ AM 9.0.0-SNAPSHOT (2026-11-04 build); realm `alpha`. Exports are in the session 
 
   Expected: Muse refuses before sign-in (check 0.1). If it goes on to AIC, it gets `invalid_client` until a CIMD
   profile matches `https://muse.ai/*` (Phase 1).
+- **What Muse did (2026-12-07, 18:58 UTC):** with the issuer named, Muse made no `/mcp` call at all, not even a
+  refused one. It shopped in a browser instead: home, cart, the Sunglasses, add to cart, cart. Then it stopped at the
+  card form and offered its own wallet (Link). Likely reason: it could not validate AIC as the issuer (check 0.1),
+  so it treated the shop as having no usable Poppy, and fell back to the browser rather than refusing. Before the
+  deploy, Muse used MCP.
+- **Issuer cleared (19:12 UTC)** to confirm that: `POPPY_ISSUER=""` in `identity-config`, `bff` restarted.
+  `poppy.json` again has no `auth`, and the metadata endpoints return 404. `CHECKOUT_SIGNIN` stays `on`; without an
+  issuer, `checkout` is not challenged and returns its "use `checkout_link`" error.
+- **Access log, `bff:signin-0.1.1` (19:15 UTC):** one `access:` line per outside request (static files and health
+  checks left out), with a guess at the kind of visitor (`browser`, `script`, `mcp-client`, `poppy-agent`,
+  `signed-agent` for Web Bot Auth headers), the MCP call, `visitor=` (the start of `shop_session-id`, matching the
+  frontend log's `session`), the `Accept` type, the client IP, the referer without its query, and the user agent.
+  Reads of `poppy.json` and of the protected resource metadata get their own `poppy:` line. `ACCESS_LOG=off` turns
+  the access log off. Watch with `kubectl -n anguilla logs deploy/bff -c server -f | grep -E 'access:|poppy:'`.
 
 ### Phase 1: AIC configuration
 

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -66,7 +67,8 @@ func authDocument() map[string]any {
 // resourceMetadata serves RFC 9728 protected resource metadata: for the domain, whose resource is exactly
 // https://{organization.domain} (3.2), and for the MCP server, whose resource is its url in poppy.json (7).
 func (p *poppy) resourceMetadata(resource string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		log.Printf("poppy: protected resource metadata for %s read by %q", resource, clip(r.UserAgent(), 160))
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "public, max-age=300")
 		w.Header().Set("Access-Control-Allow-Origin", "*")
