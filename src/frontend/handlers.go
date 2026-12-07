@@ -566,7 +566,6 @@ func injectCommonTemplateData(r *http.Request, payload map[string]interface{}) m
 		"currentYear":       time.Now().Year(),
 		"baseUrl":           baseUrl,
 		"identity":          identity(r),
-		"request_path":      r.URL.Path,
 	}
 
 	for k, v := range payload {
