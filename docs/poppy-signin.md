@@ -146,7 +146,41 @@ Sources:
 | 0.5 | The realm lists `introspection_endpoint`. Introspecting needs a client allowed to introspect, such as one with `am-introspect-all-tokens`, which the realm offers. | Workable. Needs that client: an AIC change. |
 | DPoP | Not advertised; tokens will be Bearer. | Fine. |
 
-#### Step 1, built (not deployed): name the issuer and challenge at checkout
+#### Phase 0 results, with Frodo (read-only, 2026-12-07)
+
+AM 9.0.0-SNAPSHOT (2026-11-04 build); realm `alpha`. Exports are in the session scratchpad and are not committed.
+
+- **Built-in AI agents are on.** The OAuth provider's `aiAgentsConfig` has `aiAgentsEnabled: true`. It maps `client_id`
+  to `oauth2ClientId`, and `client_name` to `name`, on `managed/alpha_aiagent`, with privileges in
+  `managed/alpha_aiagentprivilege`.
+  - `alpha_aiagent`: `name`, `description`, `oauth2ClientId`, `customAttributes`, `owners` (→ `alpha_user`, many),
+    `privileges`.
+  - `alpha_aiagentprivilege`: `agent`, `agentOAuth2ClientId`, `resource` (→ `alpha_application`), `permissions`,
+    `resourceData`, `subjects` (→ `alpha_user`), `subjectIDs`, `subjectGroups`.
+
+  **This replaces the custom `shopAgent` type in the plan:**
+  - one `alpha_aiagent` per agent (`oauth2ClientId` `https://muse.ai/poppy/agent.json`);
+  - one `alpha_aiagentprivilege` per person who connects it, with `resource` the shop's `alpha_application`,
+    `subjects` that person, `permissions` the scopes they approved, and `resourceData` their Poppy User ID,
+    `linkedAt` and `lastUsed`;
+  - `owners` stays for whoever answers for the agent at the shop (an admin), not its customers.
+
+  So 10 people using Muse means 1 agent and 10 privileges. Still unknown: whether AM creates or finds an
+  `alpha_aiagent` by itself for a CIMD client.
+- **Tokens:**
+  - `statelessTokensEnabled: true`, so access tokens are JWTs that the BFF can verify against AIC's keys (check 0.5
+    needs no introspection client), with a revocation lag of at most `accessTokenLifetime` 3600 s;
+  - `issueRefreshToken` and `issueRefreshTokenOnRefreshedToken` are true, so refresh tokens are renewed on each
+    refresh; `refreshTokenLifetime` is 604800 s (7 days);
+  - `codeVerifierEnforced` is false (Poppy agents send PKCE anyway).
+- **Consent:** `clientsCanSkipConsent: true` (a client can be set to skip consent; Poppy wants consent shown, 4.2).
+- **Audiences:** `allowedAudienceValues` is empty, and so is token exchange audience handling; nothing yet maps
+  `resource` (check 0.3).
+- **CIMD:** nothing named CIMD in the OAuth provider's service export. Profiles are kept elsewhere (Applications >
+  OAuth 2.0 > CIMD Profiles); the live `invalid_client` shows none matches our test agent.
+- Dynamic client registration is off (`allowDynamicRegistration: false`), which CIMD does not need.
+
+: name the issuer and challenge at checkout
 
 - **BFF, with `POPPY_ISSUER` set:**
   - serves `/.well-known/oauth-protected-resource` (resource `https://{domain}`) and
@@ -188,9 +222,8 @@ This is an outside change, applied only after approval, and exported with Frodo 
 | `poppy:browser-sign-in` | the agent's browser, signed in, with full access on the website | irreversible | true |
 
 - A CIMD profile that allows `https://muse.ai/*` and the test agent, with only these scopes.
-- Managed object `shopAgent`, one per `client_id`: `clientId`, `name`, `logoUri`, `firstSeen`, `blocked`.
-  Relationship `owners` ↔ `alpha_user.shopAgents`. The relationship's own properties hold the person's Poppy User ID,
-  the scopes they approved, `linkedAt` and `lastUsed`.
+- The built-in AI agent objects (see the Frodo results): one `alpha_aiagent` per agent, one `alpha_aiagentprivilege`
+  per person on the shop's `alpha_application`. An `alpha_application` for the shop is needed if none exists.
 - Journeys:
   - the sign-in journey gains "Connect this assistant", shown only for an OAuth request from a CIMD client;
   - the registration journey returns into the same flow and passes the same step;
