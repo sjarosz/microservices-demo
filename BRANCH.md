@@ -1,6 +1,6 @@
-# Branch: `CUA`
+# Branch: `nlweb`
 
-Branched from `identity` on 2026-11-24. Purpose: AI agents and people sharing the shop's one web channel, using
+Branched from `identity` on 2026-11-24 as `CUA`, renamed `nlweb` on 2026-12-07. Purpose: AI agents and people sharing the shop's one web channel, using
 NLWeb and new services, with as little change to existing ones as possible. Plan: [docs/cua-plan.md](docs/cua-plan.md).
 Built so far: `/ask` (NLWeb), `/mcp` (agent tools with a hand-off to the person) and an on-site "Ask the shop" panel. The rest of this file describes the `identity` branch this one starts from.
 
