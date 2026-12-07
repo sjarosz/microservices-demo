@@ -241,6 +241,28 @@ def main():
               f"{s} {body[:120]}")
         check("/ask without a question is refused before it costs anything", b.request("/ask")[0] == 400)
 
+    # --- the shop assistant panel, which the BFF adds to the frontend's pages ----------------------------------------
+    tag = re.search(r'<script defer src="(/bff/assets/assistant\.js\?v=\w+)"></script>', page)
+    if tag:
+        pages = [b.request(u)[2] for u in ("/", f"/product/{PRODUCT}", "/cart")]
+        check("assistant: every page carries the panel's script and stylesheet once, in its head",
+              all(p.count("/bff/assets/assistant.js") == 1 and p.count("/bff/assets/assistant.css") == 1 and
+                  p.index("/bff/assets/assistant.js") < p.index("</head>") for p in pages))
+        s, _, js, h = b.request(tag.group(1))
+        s2, _, _, h2 = b.request("/bff/assets/assistant.css")
+        check("assistant: its files are served as script and stylesheet and may be kept by the browser",
+              s == 200 and h.get_content_type() == "text/javascript" and "immutable" in h.get("Cache-Control", "") and
+              s2 == 200 and h2.get_content_type() == "text/css", f"{s} {h.get('Content-Type')} {s2}")
+        check("assistant: the panel never writes an answer into the page as markup",
+              "innerHTML" not in js.replace("launch.innerHTML", ""))
+        s, _, body, h = b.request("/ask?" + urllib.parse.urlencode({"query": "sunglasses", "streaming": "true"}))
+        cards = [i for line in body.splitlines() if line.startswith("data:")
+                 for m in [json.loads(line[5:])] if m.get("message_type") == "result" for i in m["content"]]
+        check("assistant: /ask streams what a product card needs (page, picture and price on the shop's own host)",
+              s == 200 and h.get_content_type() == "text/event-stream" and bool(cards) and all(
+                  i["url"].startswith(BASE + "/product/") and i["schema_object"]["image"].startswith(BASE + "/static/")
+                  and float(i["schema_object"]["offers"]["price"]) > 0 for i in cards), f"{s} {body[:120]}")
+
     # --- the point of checkout ---------------------------------------------------------------------------------
     b.request("/cart", {"product_id": PRODUCT, "quantity": "2"})
     s, _, page, _ = b.request("/cart")

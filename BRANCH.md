@@ -2,7 +2,7 @@
 
 Branched from `identity` on 2026-11-24. Purpose: AI agents and people sharing the shop's one web channel, using
 NLWeb and new services, with as little change to existing ones as possible. Plan: [docs/cua-plan.md](docs/cua-plan.md).
-Built so far: `/ask` (NLWeb) and `/mcp` (agent tools with a hand-off to the person). The rest of this file describes the `identity` branch this one starts from.
+Built so far: `/ask` (NLWeb), `/mcp` (agent tools with a hand-off to the person) and an on-site "Ask the shop" panel. The rest of this file describes the `identity` branch this one starts from.
 
 ## What this branch is for
 
@@ -36,6 +36,7 @@ personalization and membership rewards. See [docs/identity.md](docs/identity.md)
 - 2026-11-24 (`CUA`): `src/nlweb`, `src/llmmeter` and component `agents-nlweb` put NLWeb at `/ask`.
 - 2026-11-24 (`CUA`): `src/agentservice` and component `agents-mcp` put agent tools at `/mcp`; the BFF gains a
   hand-off page; orders carry an `assisted` flag (customerservice, one label on the frontend's account page).
+- 2026-11-24 (`CUA`): the BFF adds an "Ask the shop" panel to every page (`src/bff/assistant.go`, `assets/`).
 
 ## Open questions
 

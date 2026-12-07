@@ -32,12 +32,13 @@ type config struct {
 }
 
 type BFF struct {
-	cfg      config
-	sessions SessionStore
-	customer *customerClient
-	oidc     *oidcClient
-	proxy    *httputil.ReverseProxy
-	agent    *agentClient // nil = no agentservice deployed
+	cfg       config
+	sessions  SessionStore
+	customer  *customerClient
+	oidc      *oidcClient
+	proxy     *httputil.ReverseProxy
+	assistant *assistant   // nil = pages are passed on as the frontend rendered them
+	agent     *agentClient // nil = no agentservice deployed
 }
 
 func env(key, def string) string {
@@ -100,7 +101,12 @@ func main() {
 			pr.Out.Host = pr.In.Host
 			pr.SetXForwarded()
 		},
-		ModifyResponse: b.afterFrontend,
+		ModifyResponse: func(res *http.Response) error {
+			if err := b.afterFrontend(res); err != nil || b.assistant == nil {
+				return err
+			}
+			return b.assistant.inject(res)
+		},
 	}
 
 	mux := http.NewServeMux()
@@ -127,6 +133,11 @@ func main() {
 	if addr := os.Getenv("NLWEB_ADDR"); addr != "" {
 		mux.Handle("GET /ask", newAskProxy(mustURL("NLWEB_ADDR", ""), env("NLWEB_SITE", "boutique")))
 		log.Printf("/ask is served by NLWeb at %s", addr)
+		if env("ASSISTANT_PANEL", "on") != "off" {
+			b.assistant = newAssistant()
+			mux.HandleFunc("GET /bff/assets/{file}", b.assistant.serve)
+			log.Print("the shop assistant panel is added to every page")
+		}
 	}
 	mux.HandleFunc("/static/", b.passThrough)
 	mux.HandleFunc("/", b.page)

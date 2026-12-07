@@ -1,6 +1,6 @@
 # Plan: agents and people on one web channel (branch `CUA`)
 
-Status: phases 0, 1 and 2 done 2026-11-24 (results below). Phase 3 is next.
+Status: phases 0 to 3 done 2026-11-24 (results below). Phase 4 is next.
 
 ## Goals
 
@@ -181,6 +181,28 @@ Deployed in `anguilla` as kustomize component `agents-mcp`; `/mcp` works on the 
   (`customerservice` order field `assisted`).
 - The end-to-end test gained an agent-to-person journey (12 checks). Not covered: the "with an assistant" mark
   for a signed-in member, since the test's person pays as a guest.
+
+## Phase 3 results (2026-11-24)
+
+Deployed in `anguilla` with bff `cua-0.5.1`; every page of the shop has an "Ask the shop" panel.
+
+- `src/bff/assistant.go`: serves the panel's script and stylesheet at `/bff/assets/` (embedded in the BFF, address
+  versioned by content) and adds two tags before `</head>` of each HTML page the frontend renders. On whenever
+  `NLWEB_ADDR` is set; `ASSISTANT_PANEL=off` turns it off. The frontend is untouched.
+- `src/bff/assets/assistant.js`: asks `/ask` with `streaming=true` and draws product cards as results arrive, best
+  score first. A card has the picture, name, price, NLWeb's reason for the match and an "Add to cart" button that is
+  the frontend's own `POST /cart` form. The last three questions travel as `prev` so a follow-up can refer back.
+  The conversation is kept in the tab's `sessionStorage`, so it survives moving between pages.
+- Answer text is placed as text, never as markup, and only links and pictures on the shop's own origin are used.
+- A 429 from the gateway's limit (20 a minute) or the spent LLM budget shows as a plain sentence.
+- Verified in Chrome and by four new end-to-end checks.
+
+Known limits:
+- Prices on cards come from the vector store's copy of the catalog, in US dollars, whatever currency the shopper
+  chose. The cart shows the real price.
+- Follow-ups depend on NLWeb's rewriting of the question and vary: "and something to wear with them" after a
+  sunglasses question gave watch, loafers and tank top in one run and sunglasses again in another.
+- The stock frontend's bootstrap script logs a jQuery error on every page; it predates this work.
 
 ## Deferred
 
