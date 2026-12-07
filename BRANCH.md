@@ -33,9 +33,15 @@ personalization and membership rewards. See [docs/identity.md](docs/identity.md)
   kustomize components `identity` and `identity-dev-idp`; `docs/identity.md`. No other stock service changed.
 - 2026-11-24: optional component `identity-pinggateway`: a PingGateway sidecar in the BFF pod is the OIDC client;
   the BFF gains a gateway mode (`src/bff/gateway.go`) and deletes cookies with a past `Expires` as well.
+- 2026-12-07: what identity shows on the header, cart and order pages moved from frontend templates into the BFF,
+  which decorates the frontend's HTML as it passes (`src/bff/decorate.go`, stylesheet and saved-card script in
+  `src/bff/assets`). `header.html`, `cart.html` and `order.html` are stock again and `identity.css` left the
+  frontend. The frontend keeps only what needs its data: the context header, the order report, the account page and
+  the home page's product rows. Rule from here on: changes to the stock app are agreed with the owner first; new
+  code goes in the BFF.
 - 2026-11-24 (`CUA`): `src/nlweb`, `src/llmmeter` and component `agents-nlweb` put NLWeb at `/ask`.
 - 2026-11-24 (`CUA`): `src/agentservice` and component `agents-mcp` put agent tools at `/mcp`; the BFF gains a
-  hand-off page; orders carry an `assisted` flag (customerservice, one label on the frontend's account page).
+  hand-off page; orders carry an `assisted` flag (customerservice; the BFF labels them on the account page).
 - 2026-11-24 (`CUA`): the BFF adds an "Ask the shop" panel to every page (`src/bff/assistant.go`, `assets/`).
 
 ## Open questions

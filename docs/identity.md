@@ -1,8 +1,9 @@
 # Identity for Online Boutique (BFF)
 
 Branch `identity` gives the shop a sign-in experience without teaching the shop about sign-in. One new service, the
-Backend for Frontend (`src/bff`), owns identity. The stock services keep working as they did; the frontend gained a
-few template changes and learns who is shopping from a single signed request header.
+Backend for Frontend (`src/bff`), owns identity. The stock services keep working as they did. The BFF adds what
+identity shows on the stock pages as they pass through; the frontend learns who is shopping from a single signed
+request header, and changes only where it alone has the data (see below).
 
 ## What a shopper sees
 
@@ -29,12 +30,21 @@ browser ──cookie──> bff ──X-Bff-Context (signed)──> frontend ─
 - **bff** (`src/bff`, Go). The only public entry. Runs the OIDC flows, keeps tokens in a server-side session
   (the browser holds an opaque `HttpOnly` cookie, `__Host-bff` over HTTPS), and forwards everything else to the
   frontend. At checkout it fills in a saved card and afterwards records the order for the member.
+  It also decorates the frontend's HTML on the way back (`decorate.go`, with `golang.org/x/net/html`): sign-in or the
+  member's name, tier and points in the header, a one-time notice, the checkout choice on the cart, a member's saved
+  address and cards with "Remember this card" / "Save this address", and what an order earned on the confirmation
+  page. It serves the stylesheet (`/bff/assets/identity.css`) and the saved-card script. It finds its places by the
+  stock markup; if upstream changes that markup, the page is passed on without the addition, never broken.
 - **customerservice** (`src/customerservice`, Go). Points, tiers, orders, saved cards (card numbers encrypted with
   AES-256-GCM, security codes never stored), address, preferences, viewed products. Keyed by the provider's `sub`.
   Only the BFF may call it (internal token).
-- **frontend** (stock, thin edits). `identity.go` verifies and reads the `X-Bff-Context` header; templates render
-  from it. `placeOrderHandler` reports a finished order to the BFF in `X-Order-*` response headers, which the BFF
-  consumes. Without `BFF_CONTEXT_KEY` the frontend ignores the header and is the stock demo.
+- **frontend** (stock, thin edits, only where the frontend alone has the data). `identity.go` verifies and reads
+  the `X-Bff-Context` header for the two things it renders from it: the account page (`/account`,
+  `account.html`) and the personal product rows on the home page (`home.html`; product names and pictures come from
+  the catalog, which only the frontend calls). `placeOrderHandler` reports a finished order to the BFF in `X-Order-*`
+  response headers, which the BFF consumes: only the frontend knows the order ID and total. The header, cart and
+  order templates are as upstream has them. Without `BFF_CONTEXT_KEY` the frontend ignores the header and is the
+  stock demo.
 - **No other service changed.** None of them sees a token, a cookie or the provider.
 
 The identity provider is configured by discovery only (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`).

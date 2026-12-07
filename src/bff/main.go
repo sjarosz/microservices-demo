@@ -39,6 +39,7 @@ type BFF struct {
 	proxy     *httputil.ReverseProxy
 	assistant *assistant   // nil = pages are passed on as the frontend rendered them
 	agent     *agentClient // nil = no agentservice deployed
+	assets    *pageAssets  // what decorate links from the pages (decorate.go)
 }
 
 func env(key, def string) string {
@@ -85,6 +86,7 @@ func main() {
 	b := &BFF{
 		cfg:      cfg,
 		sessions: newSessionStore(os.Getenv("REDIS_ADDR")),
+		assets:   newPageAssets(),
 		customer: &customerClient{base: env("CUSTOMER_SERVICE_ADDR", "http://customerservice:8080"),
 			token: os.Getenv("INTERNAL_API_TOKEN")},
 	}
@@ -112,6 +114,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /bff/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /bff/api/order/{id}", b.orderResult)
+	mux.HandleFunc("GET /bff/assets/{file}", b.serveAssets)
 	mux.HandleFunc("GET /auth/login", b.login)
 	mux.HandleFunc("GET /auth/register", b.login)
 	mux.HandleFunc("GET /auth/callback", b.callback)
@@ -134,8 +137,7 @@ func main() {
 		mux.Handle("GET /ask", newAskProxy(mustURL("NLWEB_ADDR", ""), env("NLWEB_SITE", "boutique")))
 		log.Printf("/ask is served by NLWeb at %s", addr)
 		if env("ASSISTANT_PANEL", "on") != "off" {
-			b.assistant = newAssistant()
-			mux.HandleFunc("GET /bff/assets/{file}", b.assistant.serve)
+			b.assistant = newAssistant() // its files share /bff/assets/ with decorate's (serveAssets)
 			log.Print("the shop assistant panel is added to every page")
 		}
 	}
@@ -152,4 +154,13 @@ func main() {
 		b.sessions.Name())
 	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
+}
+
+// serveAssets serves the BFF's own files: decorate's stylesheet and script, and the assistant panel's when it is on.
+func (b *BFF) serveAssets(w http.ResponseWriter, r *http.Request) {
+	if b.assistant != nil && strings.HasPrefix(r.PathValue("file"), "assistant.") {
+		b.assistant.serve(w, r)
+		return
+	}
+	b.assets.serve(w, r)
 }

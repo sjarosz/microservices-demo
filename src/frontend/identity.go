@@ -38,11 +38,9 @@ import (
 const bffContextHeader = "X-Bff-Context"
 
 type identityContext struct {
-	AuthEnabled  bool   `json:"auth_enabled"`
-	SignedIn     bool   `json:"signed_in"`
-	CheckoutMode string `json:"checkout_mode"`
-	Notice       string `json:"notice"`
-	User         struct {
+	AuthEnabled bool `json:"auth_enabled"`
+	SignedIn    bool `json:"signed_in"`
+	User        struct {
 		Name      string `json:"name"`
 		GivenName string `json:"given_name"`
 		Email     string `json:"email"`
@@ -77,13 +75,11 @@ type identityContext struct {
 		Title      string   `json:"title"`
 		ProductIDs []string `json:"product_ids"`
 	} `json:"strips"`
-	GuestPoints int `json:"guest_points"`
-	Orders      []struct {
+	Orders []struct {
 		ID       string    `json:"id"`
 		At       time.Time `json:"at"`
 		TotalUSD float64   `json:"total_usd"`
 		Points   int       `json:"points"`
-		Assisted bool      `json:"assisted"`
 	} `json:"orders"`
 	Ledger []struct {
 		At          time.Time `json:"at"`
@@ -91,9 +87,6 @@ type identityContext struct {
 		Points      int       `json:"points"`
 	} `json:"ledger"`
 }
-
-// Guest is true once an anonymous shopper has chosen a one-time purchase, or when there is no sign-in at all.
-func (i *identityContext) Guest() bool { return !i.AuthEnabled || i.CheckoutMode == "guest" }
 
 type ctxKeyIdentity struct{}
 
