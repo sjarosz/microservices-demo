@@ -8,7 +8,7 @@ Branched from `master` (`d2e4dbdd`, Google's code of December 2026) on 2026-12-1
 |---|---|
 | What clients can do | Both, in stages. Stage 1: choose funds and invest. Stage 2: accounts, holdings, activity and moving money. |
 | Base | `master`: no BFF, sign-in or agent work from `identity` and `poppy-signin` |
-| Stock code | Full conversion, service names and gRPC definitions included. On this branch only, the rule to ask before changing stock code does not apply. |
+| Stock code | A one-off full conversion, service names and gRPC definitions included. Since then the converted app is the core: ask before changing it, and put new work in the BFF. See [CORE_CHANGES.md](CORE_CHANGES.md). |
 
 Full conversion means Google's later updates no longer merge cleanly here.
 

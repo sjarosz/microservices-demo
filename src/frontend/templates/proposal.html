@@ -25,7 +25,7 @@
     </section>
     {{ else }}
     <div class="wrap proposal-page">
-        <section>
+        <section data-slot="proposal-summary">
             <div class="title-row">
                 <h1>Your proposal</h1>
                 <form method="POST" action="{{ $.baseUrl }}/proposal/empty">
@@ -66,7 +66,7 @@
             <p><a href="{{ $.baseUrl }}/#funds">Add another fund</a></p>
         </section>
 
-        <form class="panel invest-form" action="{{ $.baseUrl }}/proposal/invest" method="POST">
+        <form class="panel invest-form" data-slot="invest-form" action="{{ $.baseUrl }}/proposal/invest" method="POST">
             <h2>Your details</h2>
             <label for="email">Email address</label>
             <input type="email" id="email" name="email" value="someone@example.com" required>

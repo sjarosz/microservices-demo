@@ -17,7 +17,7 @@
 {{ define "order" }}
 {{ template "header" . }}
 <main>
-    <section class="wrap confirmation">
+    <section class="wrap confirmation" data-slot="confirmation">
         <h1>Your investment is on its way</h1>
         <p class="lead">We've emailed you a confirmation. Your shares settle on {{ renderDate .order.SettlementDate }}.</p>
         <dl class="totals">

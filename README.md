@@ -62,6 +62,8 @@ To deploy with Kustomize or Helm, push the images to your own registry and set i
 
 ## Change it
 
+Changes to the core app need the owner's approval first and are recorded in [CORE_CHANGES.md](CORE_CHANGES.md).
+
 - **Funds:** edit [funds.json](src/fundcatalogservice/funds.json). `go test` in that folder checks the file.
 - **The firm's name:** set `BRAND_NAME` on `frontend` ([brand-name](kustomize/components/brand-name) component, or `frontend.brandName` in Helm).
 - **The dealing fee:** `dealingFee` in [quote.go](src/settlementservice/quote.go).

@@ -152,7 +152,7 @@ input, select { width: 100%; padding: 10px 12px; border: 1px solid #a9b6bd; bord
 
 .empty, .confirmation { max-width: 680px; padding-top: 72px; padding-bottom: 40px; }
 .confirmation .totals { margin: 24px 0 28px; }
-.empty details { margin-top: 36px; color: var(--muted); }
+.empty .note { margin-top: 36px; }
 .empty pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); border-radius: 6px; padding: 14px; font-size: 13px; }
 
 .insight { background: var(--wash); margin-top: 64px; }

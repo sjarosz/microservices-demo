@@ -40,7 +40,7 @@
                 <img src="{{ $.baseUrl }}/static/icons/BrandMark.svg" alt="" width="32" height="32">
                 <span>{{ $.brand_name }}</span>
             </a>
-            <nav class="site-nav" aria-label="Main">
+            <nav class="site-nav" aria-label="Main" data-slot="header-nav">
                 <a href="{{ $.baseUrl }}/#funds">Funds</a>
                 {{ if $.assistant_enabled }}
                 <a href="{{ $.baseUrl }}/assistant">Assistant</a>

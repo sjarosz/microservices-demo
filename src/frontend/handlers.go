@@ -406,6 +406,7 @@ func (fe *frontendServer) placeOrderHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	reportOrder(w, order.GetOrder(), &totalPaid)
 	if err := templates.ExecuteTemplate(w, "order", injectCommonTemplateData(r, map[string]interface{}{
 		"show_currency":   false,
 		"currencies":      currencies,
@@ -551,13 +552,19 @@ func (fe *frontendServer) chooseInsight(ctx context.Context, ctxKeys []string, l
 }
 
 func renderHTTPError(log logrus.FieldLogger, r *http.Request, w http.ResponseWriter, err error, code int) {
-	log.WithField("error", err).Error("request error")
-	errMsg := fmt.Sprintf("%+v", err)
+	// The details, with the stack trace, are for the log only.
+	log.WithField("error", err).WithField("stack", fmt.Sprintf("%+v", err)).Error("request error")
+
+	// The client can correct a 422, so that page says what was wrong.
+	reason := ""
+	if code == http.StatusUnprocessableEntity {
+		reason = status.Convert(errors.Cause(err)).Message()
+	}
 
 	w.WriteHeader(code)
 
 	if templateErr := templates.ExecuteTemplate(w, "error", injectCommonTemplateData(r, map[string]interface{}{
-		"error":       errMsg,
+		"reason":      reason,
 		"status_code": code,
 		"status":      http.StatusText(code),
 	})); templateErr != nil {
