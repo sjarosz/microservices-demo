@@ -136,6 +136,7 @@ func (b *BFF) profileStep(w http.ResponseWriter, r *http.Request, s *Session, na
 		w.Write(out)
 		return
 	}
+	log.Printf("profile change saved: %s client=%.8s agent=%q", name, s.Sub, r.UserAgent()) // never what changed
 	// The change is saved. Read the name and email again, so the pages show the new ones.
 	fresh, err := b.aic.signIn(context.WithoutCancel(r.Context()), s.AICSession)
 	if err != nil {

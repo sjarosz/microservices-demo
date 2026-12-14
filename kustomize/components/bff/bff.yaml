@@ -1,0 +1,169 @@
+# Copyright 2022 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bff-config
+data:
+  # How browsers reach the BFF. The OAuth client in AIC needs <PUBLIC_URL>/auth/callback as a redirect URI.
+  PUBLIC_URL: "http://localhost:18090"
+  # The AIC realm, exactly as its discovery document spells the issuer.
+  OIDC_ISSUER: ""
+  OIDC_CLIENT_ID: "cymbal-bff"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bff
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+  labels:
+    app: bff
+spec:
+  selector:
+    matchLabels:
+      app: bff
+  template:
+    metadata:
+      labels:
+        app: bff
+    spec:
+      serviceAccountName: bff
+      automountServiceAccountToken: false
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+      - name: server
+        image: cymbal-investments/bff:0.1.0
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /bff/healthz
+            port: 8080
+        livenessProbe:
+          initialDelaySeconds: 5
+          httpGet:
+            path: /bff/healthz
+            port: 8080
+        envFrom:
+        - configMapRef:
+            name: bff-config
+        env:
+        - name: PORT
+          value: "8080"
+        - name: FRONTEND_ADDR
+          value: "http://frontend:80"
+        - name: REDIS_ADDR
+          value: "bff-redis:6379"
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: bff-secrets
+              key: OIDC_CLIENT_SECRET
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff
+  labels:
+    app: bff
+spec:
+  type: ClusterIP
+  selector:
+    app: bff
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+---
+# Sign-in sessions only. Losing them signs everybody out and nothing else.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff-redis
+  labels:
+    app: bff-redis
+spec:
+  selector:
+    matchLabels:
+      app: bff-redis
+  template:
+    metadata:
+      labels:
+        app: bff-redis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: redis
+        image: redis:alpine
+        args: ["--save", "", "--appendonly", "no"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 6379
+        readinessProbe:
+          periodSeconds: 5
+          tcpSocket:
+            port: 6379
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            cpu: 125m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff-redis
+  labels:
+    app: bff-redis
+spec:
+  type: ClusterIP
+  selector:
+    app: bff-redis
+  ports:
+  - name: tcp-redis
+    port: 6379
+    targetPort: 6379
