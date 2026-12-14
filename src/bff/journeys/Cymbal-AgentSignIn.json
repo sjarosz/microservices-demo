@@ -1,0 +1,410 @@
+{
+  "trees": {
+    "Cymbal-AgentSignIn": {
+      "circlesOfTrust": {},
+      "emailTemplates": {},
+      "innerNodes": {
+        "8b185570-681e-59a4-9ae6-68876a4381b9": {
+          "_id": "8b185570-681e-59a4-9ae6-68876a4381b9",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "ValidatedPasswordNode",
+            "collection": true,
+            "name": "Platform Password",
+            "version": "1.0"
+          },
+          "passwordAttribute": "password",
+          "validateInput": false
+        },
+        "b3caee2d-c2e7-558d-97b8-08a3267eeb7d": {
+          "_id": "b3caee2d-c2e7-558d-97b8-08a3267eeb7d",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "ValidatedUsernameNode",
+            "collection": true,
+            "name": "Platform Username",
+            "version": "1.0"
+          },
+          "autocompleteValues": [],
+          "usernameAttribute": "userName",
+          "validateInput": false
+        }
+      },
+      "nodes": {
+        "28751eb1-bfbe-5777-bc17-8212fd9bdf6f": {
+          "_id": "28751eb1-bfbe-5777-bc17-8212fd9bdf6f",
+          "_outcomes": [
+            {
+              "displayName": "Done",
+              "id": "DONE"
+            },
+            {
+              "displayName": "Exit",
+              "id": "EXITED"
+            }
+          ],
+          "_type": {
+            "_id": "PushWaitNode",
+            "collection": true,
+            "name": "Push Wait Node",
+            "version": "1.0"
+          },
+          "challengeMessage": {
+            "en": "Approve the request on your phone. If it asks for a number, choose {{challenge}}."
+          },
+          "exitMessage": {
+            "en": "Cancel"
+          },
+          "secondsToWait": 3,
+          "waitingMessage": {
+            "en": "Approve the request on your phone."
+          }
+        },
+        "33162686-1aac-5f81-aa55-96b9625011a5": {
+          "_id": "33162686-1aac-5f81-aa55-96b9625011a5",
+          "_outcomes": [
+            {
+              "displayName": "Success",
+              "id": "TRUE"
+            },
+            {
+              "displayName": "Failure",
+              "id": "FALSE"
+            },
+            {
+              "displayName": "Expired",
+              "id": "EXPIRED"
+            },
+            {
+              "displayName": "Waiting",
+              "id": "WAITING"
+            }
+          ],
+          "_type": {
+            "_id": "PushResultVerifierNode",
+            "collection": true,
+            "name": "Push Result Verifier Node",
+            "version": "1.0"
+          }
+        },
+        "41791424-11e4-5d07-8bf2-8288074f9959": {
+          "_id": "41791424-11e4-5d07-8bf2-8288074f9959",
+          "_outcomes": [
+            {
+              "displayName": "True",
+              "id": "true"
+            },
+            {
+              "displayName": "False",
+              "id": "false"
+            }
+          ],
+          "_type": {
+            "_id": "IdentifyExistingUserNode",
+            "collection": true,
+            "name": "Identify Existing User",
+            "version": "1.0"
+          },
+          "identifier": "userName",
+          "identityAttribute": "userName"
+        },
+        "856bff84-ff40-544d-a6bf-4f3d225c4565": {
+          "_id": "856bff84-ff40-544d-a6bf-4f3d225c4565",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "IncrementLoginCountNode",
+            "collection": true,
+            "name": "Increment Login Count",
+            "version": "1.0"
+          },
+          "identityAttribute": "userName"
+        },
+        "8b7148e6-301e-510e-a8c1-59736b089dbb": {
+          "_id": "8b7148e6-301e-510e-a8c1-59736b089dbb",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "PageNode",
+            "collection": true,
+            "name": "Page Node",
+            "version": "1.0"
+          },
+          "nodes": [
+            {
+              "_id": "b3caee2d-c2e7-558d-97b8-08a3267eeb7d",
+              "displayName": "Username",
+              "nodeType": "ValidatedUsernameNode",
+              "nodeVersion": "1.0"
+            },
+            {
+              "_id": "8b185570-681e-59a4-9ae6-68876a4381b9",
+              "displayName": "Password",
+              "nodeType": "ValidatedPasswordNode",
+              "nodeVersion": "1.0"
+            }
+          ],
+          "pageDescription": {
+            "en": ""
+          },
+          "pageHeader": {
+            "en": "Sign in"
+          }
+        },
+        "beed5539-ddc9-538b-91bf-f892287007e3": {
+          "_id": "beed5539-ddc9-538b-91bf-f892287007e3",
+          "_outcomes": [
+            {
+              "displayName": "True",
+              "id": "TRUE"
+            },
+            {
+              "displayName": "False",
+              "id": "FALSE"
+            },
+            {
+              "displayName": "Locked",
+              "id": "LOCKED"
+            },
+            {
+              "displayName": "Cancelled",
+              "id": "CANCELLED"
+            },
+            {
+              "displayName": "Expired",
+              "id": "EXPIRED"
+            }
+          ],
+          "_type": {
+            "_id": "IdentityStoreDecisionNode",
+            "collection": true,
+            "name": "Identity Store Decision",
+            "version": "1.0"
+          },
+          "minimumPasswordLength": 8,
+          "mixedCaseForPasswordChangeMessages": false,
+          "useUniversalIdForUsername": false
+        },
+        "cc3ef643-4528-5c42-a2ff-c4262a9032d9": {
+          "_id": "cc3ef643-4528-5c42-a2ff-c4262a9032d9",
+          "_outcomes": [
+            {
+              "displayName": "Sent",
+              "id": "SENT"
+            },
+            {
+              "displayName": "Not Registered",
+              "id": "NOT_REGISTERED"
+            }
+          ],
+          "_type": {
+            "_id": "PushAuthenticationSenderNode",
+            "collection": true,
+            "name": "Push Sender",
+            "version": "1.0"
+          },
+          "captureFailure": false,
+          "contextInfo": true,
+          "customPayload": [],
+          "mandatory": true,
+          "messageTimeout": 120000,
+          "pushType": "CHALLENGE",
+          "userMessage": {
+            "en": "Connect an assistant to your Cymbal account?"
+          }
+        },
+        "e3c09ff0-5f52-5131-9873-8188c065d347": {
+          "_id": "e3c09ff0-5f52-5131-9873-8188c065d347",
+          "_outcomes": [
+            {
+              "displayName": "Retry",
+              "id": "Retry"
+            },
+            {
+              "displayName": "Reject",
+              "id": "Reject"
+            }
+          ],
+          "_type": {
+            "_id": "RetryLimitDecisionNode",
+            "collection": true,
+            "name": "Retry Limit Decision",
+            "version": "1.0"
+          },
+          "incrementUserAttributeOnFailure": true,
+          "retryLimit": 5
+        },
+        "e90c8fc2-c9c9-53ff-9c50-689eb87c7754": {
+          "_id": "e90c8fc2-c9c9-53ff-9c50-689eb87c7754",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "AccountLockoutNode",
+            "collection": true,
+            "name": "Account Lockout",
+            "version": "1.0"
+          },
+          "lockAction": "LOCK"
+        }
+      },
+      "saml2Entities": {},
+      "scripts": {},
+      "socialIdentityProviders": {},
+      "themes": [],
+      "tree": {
+        "_id": "Cymbal-AgentSignIn",
+        "description": "Cymbal Investments: sign in to connect a personal agent, with a password and a push approval",
+        "enabled": true,
+        "entryNodeId": "8b7148e6-301e-510e-a8c1-59736b089dbb",
+        "identityResource": "managed/alpha_user",
+        "innerTreeOnly": false,
+        "mustRun": false,
+        "noSession": false,
+        "nodes": {
+          "28751eb1-bfbe-5777-bc17-8212fd9bdf6f": {
+            "connections": {
+              "DONE": "33162686-1aac-5f81-aa55-96b9625011a5",
+              "EXITED": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Wait",
+            "nodeType": "PushWaitNode",
+            "version": "1.0",
+            "x": 1940,
+            "y": 200
+          },
+          "33162686-1aac-5f81-aa55-96b9625011a5": {
+            "connections": {
+              "EXPIRED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "FALSE": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "TRUE": "856bff84-ff40-544d-a6bf-4f3d225c4565",
+              "WAITING": "28751eb1-bfbe-5777-bc17-8212fd9bdf6f"
+            },
+            "displayName": "What was the answer",
+            "nodeType": "PushResultVerifierNode",
+            "version": "1.0",
+            "x": 1700,
+            "y": 200
+          },
+          "41791424-11e4-5d07-8bf2-8288074f9959": {
+            "connections": {
+              "false": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "true": "cc3ef643-4528-5c42-a2ff-c4262a9032d9"
+            },
+            "displayName": "Find the client",
+            "nodeType": "IdentifyExistingUserNode",
+            "version": "1.0",
+            "x": 1220,
+            "y": 200
+          },
+          "856bff84-ff40-544d-a6bf-4f3d225c4565": {
+            "connections": {
+              "outcome": "70e691a5-1e33-4ac3-a356-e7b6d60d92e0"
+            },
+            "displayName": "Count the sign-in",
+            "nodeType": "IncrementLoginCountNode",
+            "version": "1.0",
+            "x": 2180,
+            "y": 200
+          },
+          "8b7148e6-301e-510e-a8c1-59736b089dbb": {
+            "connections": {
+              "outcome": "beed5539-ddc9-538b-91bf-f892287007e3"
+            },
+            "displayName": "Sign in",
+            "nodeType": "PageNode",
+            "version": "1.0",
+            "x": 260,
+            "y": 200
+          },
+          "beed5539-ddc9-538b-91bf-f892287007e3": {
+            "connections": {
+              "CANCELLED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "EXPIRED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "FALSE": "e3c09ff0-5f52-5131-9873-8188c065d347",
+              "LOCKED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "TRUE": "41791424-11e4-5d07-8bf2-8288074f9959"
+            },
+            "displayName": "Check password",
+            "nodeType": "IdentityStoreDecisionNode",
+            "version": "1.0",
+            "x": 500,
+            "y": 200
+          },
+          "cc3ef643-4528-5c42-a2ff-c4262a9032d9": {
+            "connections": {
+              "NOT_REGISTERED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "SENT": "33162686-1aac-5f81-aa55-96b9625011a5"
+            },
+            "displayName": "Ask on the phone",
+            "nodeType": "PushAuthenticationSenderNode",
+            "version": "1.0",
+            "x": 1460,
+            "y": 200
+          },
+          "e3c09ff0-5f52-5131-9873-8188c065d347": {
+            "connections": {
+              "Reject": "e90c8fc2-c9c9-53ff-9c50-689eb87c7754",
+              "Retry": "8b7148e6-301e-510e-a8c1-59736b089dbb"
+            },
+            "displayName": "Retry limit",
+            "nodeType": "RetryLimitDecisionNode",
+            "version": "1.0",
+            "x": 740,
+            "y": 200
+          },
+          "e90c8fc2-c9c9-53ff-9c50-689eb87c7754": {
+            "connections": {
+              "outcome": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Lock the account",
+            "nodeType": "AccountLockoutNode",
+            "version": "1.0",
+            "x": 980,
+            "y": 200
+          }
+        },
+        "staticNodes": {
+          "70e691a5-1e33-4ac3-a356-e7b6d60d92e0": {
+            "x": 1073,
+            "y": 30
+          },
+          "e301438c-0bd0-429c-ab0c-66126501069a": {
+            "x": 761,
+            "y": 401
+          },
+          "startNode": {
+            "x": 50,
+            "y": 25
+          }
+        },
+        "transactionalOnly": false,
+        "uiConfig": {
+          "categories": "[\"Cymbal\"]"
+        }
+      },
+      "variable": {}
+    }
+  }
+}

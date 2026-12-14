@@ -1,8 +1,11 @@
 // The modal for AIC journeys. Ping's journey-client runs the journey, through the BFF; this file only draws each
 // step and passes the answers back. Any element with data-journey opens it.
 import { callbackType, journey } from '@forgerock/journey-client';
+import { QRCode } from '@forgerock/journey-client/qr-code';
+import qrcode from 'qrcode-generator';
 import type {
-  AttributeInputCallback, BaseCallback, ChoiceCallback, JourneyClient, JourneyStep, NameCallback, PasswordCallback,
+  AttributeInputCallback, BaseCallback, ChoiceCallback, JourneyClient, JourneyStep, NameCallback,
+  PasswordCallback, PollingWaitCallback,
   TermsAndConditionsCallback, TextOutputCallback, ValidatedCreatePasswordCallback, ValidatedCreateUsernameCallback,
 } from '@forgerock/journey-client/types';
 
@@ -10,20 +13,28 @@ const SIGN_IN = 'Cymbal-SignIn';
 const REGISTER = 'Cymbal-Register';
 const CONTACT = 'Cymbal-Contact';
 const PASSWORD = 'Cymbal-Password';
+const PUSH_SETUP = 'Cymbal-PushSetup'; // enrolls the client's phone
+const AGENT = 'Cymbal-AgentSignIn'; // for a personal agent's request, on the connect page
 const WELLKNOWN = '/am/oauth2/realms/root/realms/alpha/.well-known/openid-configuration';
 
-const SUBMIT: Record<string, string> = { [SIGN_IN]: 'Sign in', [REGISTER]: 'Open account', [CONTACT]: 'Save', [PASSWORD]: 'Continue' };
-const OPENING: Record<string, string> = { [SIGN_IN]: 'Sign in', [REGISTER]: 'Open an account', [CONTACT]: 'Edit profile', [PASSWORD]: 'Change password' };
-const SAVED: Record<string, string> = { [CONTACT]: 'Your details are saved.', [PASSWORD]: 'Your password is changed.' };
+const SUBMIT: Record<string, string> = { [SIGN_IN]: 'Sign in', [REGISTER]: 'Open account', [CONTACT]: 'Save', [PASSWORD]: 'Continue',
+  [AGENT]: 'Continue' };
+const OPENING: Record<string, string> = { [SIGN_IN]: 'Sign in', [REGISTER]: 'Open an account', [CONTACT]: 'Edit profile', [PASSWORD]: 'Change password',
+  [PUSH_SETUP]: 'Set up phone approval', [AGENT]: 'Sign in' };
+const SAVED: Record<string, string> = { [CONTACT]: 'Your details are saved.', [PASSWORD]: 'Your password is changed.',
+  [PUSH_SETUP]: 'Your phone is set up. You can approve requests on it now.' };
 const TRY_AGAIN: Record<string, string> = {
   [SIGN_IN]: "That username and password don't match. Try again.",
   [PASSWORD]: "That isn't your current password. Try again.",
+  [AGENT]: "That username and password don't match. Try again.",
 };
 const ENDED: Record<string, string> = {
   [SIGN_IN]: "We couldn't sign you in. Check your details, or try again later.",
   [REGISTER]: "We couldn't open your account. Try again later.",
   [CONTACT]: "We couldn't save your details. Try again later.",
   [PASSWORD]: "We couldn't change your password. Try again later.",
+  [PUSH_SETUP]: "We couldn't set up your phone. The request may have timed out or been declined.",
+  [AGENT]: "We couldn't sign you in. Your phone must be set up for approvals first: sign in to Cymbal and choose Set up phone approval.",
 };
 const AUTOCOMPLETE: Record<string, string> = {
   givenName: 'given-name', sn: 'family-name', mail: 'email', telephoneNumber: 'tel', postalAddress: 'address-line1',
@@ -98,7 +109,7 @@ function fieldFor(cb: BaseCallback, id: string, name: string): Field | undefined
     }
     case callbackType.PasswordCallback: {
       const c = cb as PasswordCallback;
-      return inputField(id, name === SIGN_IN ? 'Password' : 'Current password',
+      return inputField(id, name === SIGN_IN || name === AGENT ? 'Password' : 'Current password',
         { type: 'password', autocomplete: 'current-password', required: true }, c,
         (v) => c.setPassword(v));
     }
@@ -171,13 +182,46 @@ function openJourney(name: string): void {
   };
 
   const restart = (message: string) => {
+    delete body.dataset.waiting;
     const again = el('button', { type: 'button', className: 'button', textContent: 'Start again' });
     again.onclick = () => void run(undefined);
     body.replaceChildren(problemBox(message), el('form', {}, again));
     again.focus();
   };
 
+  // The journey is waiting for the client's phone. Ask again after a while, until it has an answer.
+  const drawWaiting = (step: JourneyStep, wait: PollingWaitCallback) => {
+    const uri = QRCode.isQRCodeStep(step) ? QRCode.getQRCodeData(step).uri : '';
+    const message = wait.getMessage();
+    if (body.dataset.waiting !== uri + message) { // drawn once, so it doesn't flicker or lose focus
+      body.dataset.waiting = uri + message;
+      const form = el('form');
+      title.textContent = uri ? 'Set up phone approval' : 'Check your phone';
+      if (uri) {
+        const code = qrcode(0, 'M');
+        code.addData(uri);
+        code.make();
+        form.append(el('p', { textContent: 'Scan this code with your authenticator app.' }),
+          el('img', { className: 'bff-qr', src: code.createDataURL(5, 12), alt: 'QR code for your authenticator app' }),
+          el('p', { className: 'note' }, 'On your phone already? ', el('a', { href: uri, textContent: 'Open the app' }), '.'));
+      } else {
+        const p = el('p', { textContent: message });
+        p.setAttribute('role', 'status');
+        form.append(p);
+      }
+      body.replaceChildren(form);
+      title.focus();
+    }
+    setTimeout(() => { if (dialog.isConnected) void run(step); }, wait.getWaitTime());
+  };
+
   const draw = (step: JourneyStep, refused: boolean) => {
+    const wait = step.getCallbacksOfType<PollingWaitCallback>(callbackType.PollingWaitCallback)[0];
+    if (wait) {
+      drawWaiting(step, wait);
+      return;
+    }
+    delete body.dataset.waiting;
     const fields = step.callbacks.map((cb, i) => fieldFor(cb, `bff-${i}`, name));
     if (fields.some((f) => !f)) {
       console.error('This step has a question the modal cannot ask:', step.callbacks.map((c) => c.getType()));
@@ -248,3 +292,6 @@ document.addEventListener('click', (event) => {
   if (menu && (opener || !menu.contains(event.target as Node))) menu.open = false;
   if (opener) openJourney(opener.dataset.journey!);
 });
+
+// The connect page has nothing else to do first.
+document.querySelector<HTMLElement>('[data-journey][data-open]')?.click();

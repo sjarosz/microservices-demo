@@ -36,6 +36,11 @@ type site struct {
 	name          string // what the ID token says
 	session       string // the AIC session the last journey call carried
 	ended         bool   // AIC no longer knows the session
+	issuer        string
+	key           *rsa.PrivateKey // signs AIC's tokens
+	consent       url.Values      // the last consent AIC received, with the request it was for
+	saved         string          // the last profile step sent back
+	badEmail      bool
 }
 
 func newSite(t *testing.T) *site {
@@ -45,6 +50,7 @@ func newSite(t *testing.T) *site {
 	mux := http.NewServeMux()
 	aic := httptest.NewServer(mux)
 	issuer := aic.URL + "/am/oauth2/realms/root/realms/alpha"
+	s.issuer, s.key = issuer, key
 	const o, j = "/am/oauth2/realms/root/realms/alpha", "/am/json/realms/root/realms/alpha"
 	mux.HandleFunc(o+"/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, map[string]any{"issuer": issuer, "authorization_endpoint": issuer + "/authorize",
@@ -68,6 +74,15 @@ func newSite(t *testing.T) *site {
 			writeJSON(w, 401, map[string]any{"code": 401, "message": "Login failure"})
 			return
 		}
+		if r.URL.Query().Get("authIndexValue") == "Cymbal-Contact" || s.badEmail {
+			writeJSON(w, 200, contactStep(s.badEmail))
+			return
+		}
+		if strings.Contains(string(body), `"type":"StringAttributeInputCallback"`) {
+			s.saved = string(body)
+			writeJSON(w, 200, map[string]string{"successUrl": "/enduser", "realm": "/alpha"})
+			return
+		}
 		if strings.Contains(string(body), "save") {
 			writeJSON(w, 200, map[string]string{"successUrl": "/enduser", "realm": "/alpha"})
 			return
@@ -83,6 +98,17 @@ func newSite(t *testing.T) *site {
 		writeJSON(w, 200, map[string]string{})
 	})
 	mux.HandleFunc(o+"/authorize", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			r.ParseForm()
+			s.consent = r.Form
+			c, err := r.Cookie("aic")
+			if err != nil || r.PostForm.Get("decision") != "allow" || r.PostForm.Get("csrf") != c.Value {
+				http.Error(w, "no consent", 400)
+				return
+			}
+			http.Redirect(w, r, r.Form.Get("redirect_uri")+"?code=agent-code&iss="+url.QueryEscape(issuer), http.StatusFound)
+			return
+		}
 		asked = r.URL.Query()
 		if c, err := r.Cookie("aic"); err != nil || c.Value != ssoToken || s.refuseCode {
 			http.Redirect(w, r, "/login", http.StatusFound)
@@ -115,7 +141,7 @@ func newSite(t *testing.T) *site {
 	public, _ := url.Parse("http://" + s.bff.Listener.Addr().String())
 	frontURL, _ := url.Parse(front.URL)
 	s.b = newBFF(config{publicURL: public, frontend: frontURL, issuer: issuer, clientID: "cymbal-bff", clientSecret: "shh",
-		sessionTTL: time.Hour}, newSessionStore(""))
+		sessionTTL: time.Hour, agents: []string{testAgent}}, newSessionStore(""), newKVStore(""))
 	s.bff.Config.Handler = s.b.routes()
 	s.bff.Start()
 	t.Cleanup(func() { s.bff.Close(); front.Close(); aic.Close() })

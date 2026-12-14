@@ -26,6 +26,7 @@ type aicClient struct {
 
 	mu       sync.Mutex
 	oauth    *oauth2.Config
+	provider *oidc.Provider
 	verifier *oidc.IDTokenVerifier
 	cookie   string // the name of the tenant's session cookie
 }
@@ -64,6 +65,7 @@ func (a *aicClient) ready() error {
 		return errors.New("serverinfo: no session cookie name")
 	}
 	a.cookie = info.CookieName
+	a.provider = p
 	a.verifier = p.Verifier(&oidc.Config{ClientID: a.cfg.clientID})
 	a.oauth = &oauth2.Config{ClientID: a.cfg.clientID, ClientSecret: a.cfg.clientSecret, Endpoint: p.Endpoint(),
 		RedirectURL: a.cfg.publicURL.String() + "/auth/callback", Scopes: []string{"openid", "profile", "email"}}

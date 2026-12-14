@@ -57,7 +57,8 @@ The last three need a signed-in client. They act on the user of the AIC session,
 The investor profile uses the same modal, but its questions come from `clientservice`: AIC has no field for it, and
 adding one would change the tenant's shared user schema.
 
-The journeys are kept in `src/bff/journeys`, as Frodo imports them.
+The journeys are kept in `src/bff/journeys`, as Frodo imports them. Two more, for personal agents such as Muse, are in
+[poppy.md](poppy.md).
 
 ## What clients see
 

@@ -23,3 +23,9 @@
 .bff-terms { max-height: 160px; overflow: auto; white-space: pre-wrap; }
 .bff-switch { margin: 20px 0 0; text-align: center; }
 .bff-switch button { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+
+.bff-qr { margin: 16px auto; image-rendering: pixelated; }
+.bff-connect { width: min(620px, 100% - 48px); margin: 56px auto; }
+.bff-connect h1 { margin-bottom: 20px; font-size: 34px; overflow-wrap: anywhere; }
+.bff-connect ul { margin: 0 0 16px; padding-left: 22px; }
+.bff-connect form { display: flex; gap: 12px; align-items: center; margin-top: 28px; }

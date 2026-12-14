@@ -20,6 +20,7 @@ type config struct {
 	clientID     string
 	clientSecret string
 	sessionTTL   time.Duration
+	agents       []string // client_ids of the personal agents the site accepts; none turns them off
 }
 
 type BFF struct {
@@ -28,6 +29,7 @@ type BFF struct {
 	aic      *aicClient
 	proxy    *httputil.ReverseProxy
 	assets   *pageAssets
+	agents   *agents // nil when the site accepts none
 }
 
 func env(key, def string) string {
@@ -53,19 +55,20 @@ func main() {
 		clientID:     os.Getenv("OIDC_CLIENT_ID"),
 		clientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 		sessionTTL:   8 * time.Hour,
+		agents:       strings.Fields(os.Getenv("POPPY_AGENTS")),
 	}
 	if !strings.Contains(cfg.issuer, "/oauth2/") || cfg.clientID == "" || cfg.clientSecret == "" {
 		log.Fatal("OIDC_ISSUER (an AIC realm), OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be set")
 	}
-	b := newBFF(cfg, newSessionStore(os.Getenv("REDIS_ADDR")))
+	b := newBFF(cfg, newSessionStore(os.Getenv("REDIS_ADDR")), newKVStore(os.Getenv("REDIS_ADDR")))
 	addr := ":" + env("PORT", "8080")
-	log.Printf("bff listening on %s, public %s, sessions in %s", addr, cfg.publicURL, b.sessions.Name())
+	log.Printf("bff listening on %s, public %s, sessions in %s, agents %v", addr, cfg.publicURL, b.sessions.Name(), cfg.agents)
 	srv := &http.Server{Addr: addr, Handler: b.routes(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
 
-func newBFF(cfg config, sessions SessionStore) *BFF {
-	b := &BFF{cfg: cfg, sessions: sessions, aic: newAICClient(cfg), assets: newPageAssets()}
+func newBFF(cfg config, sessions SessionStore, records kvStore) *BFF {
+	b := &BFF{cfg: cfg, sessions: sessions, aic: newAICClient(cfg), assets: newPageAssets(), agents: newAgents(cfg, records)}
 	b.proxy = &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(cfg.frontend)
@@ -73,6 +76,7 @@ func newBFF(cfg config, sessions SessionStore) *BFF {
 			pr.SetXForwarded()
 			pr.Out.Header.Del("Accept-Encoding") // decorate reads the page
 			dropCookie(pr.Out, b.cookieName())
+			dropCookie(pr.Out, b.connectCookie("", 0).Name)
 		},
 		ModifyResponse: b.afterFrontend,
 	}
@@ -88,6 +92,9 @@ func (b *BFF) routes() http.Handler {
 	mux.HandleFunc("POST "+relayJSONPath+"/authenticate", b.authenticate)
 	for _, p := range []string{"/bff/", "/am/"} { // nothing else here reaches the frontend or AIC
 		mux.HandleFunc(p, http.NotFound)
+	}
+	if b.agents != nil {
+		b.agentRoutes(mux)
 	}
 	mux.HandleFunc("/", b.page)
 	return mux

@@ -1,0 +1,269 @@
+{
+  "trees": {
+    "Cymbal-PushSetup": {
+      "circlesOfTrust": {},
+      "emailTemplates": {},
+      "innerNodes": {},
+      "nodes": {
+        "06084d19-73de-5dc4-b954-b87ed42b254a": {
+          "_id": "06084d19-73de-5dc4-b954-b87ed42b254a",
+          "_outcomes": [
+            {
+              "displayName": "Done",
+              "id": "DONE"
+            },
+            {
+              "displayName": "Exit",
+              "id": "EXITED"
+            }
+          ],
+          "_type": {
+            "_id": "PushWaitNode",
+            "collection": true,
+            "name": "Push Wait Node",
+            "version": "1.0"
+          },
+          "challengeMessage": {
+            "en": "Approve the request on your phone. If it asks for a number, choose {{challenge}}."
+          },
+          "exitMessage": {
+            "en": "Cancel"
+          },
+          "secondsToWait": 3,
+          "waitingMessage": {
+            "en": "Approve the request on your phone."
+          }
+        },
+        "0dc08b0c-1e2e-558d-be63-e3d57970e3a5": {
+          "_id": "0dc08b0c-1e2e-558d-be63-e3d57970e3a5",
+          "_outcomes": [
+            {
+              "displayName": "Success",
+              "id": "TRUE"
+            },
+            {
+              "displayName": "Failure",
+              "id": "FALSE"
+            },
+            {
+              "displayName": "Expired",
+              "id": "EXPIRED"
+            },
+            {
+              "displayName": "Waiting",
+              "id": "WAITING"
+            }
+          ],
+          "_type": {
+            "_id": "PushResultVerifierNode",
+            "collection": true,
+            "name": "Push Result Verifier Node",
+            "version": "1.0"
+          }
+        },
+        "10f0857a-8657-5982-8766-2efcd458d348": {
+          "_id": "10f0857a-8657-5982-8766-2efcd458d348",
+          "_outcomes": [
+            {
+              "displayName": "Success",
+              "id": "successOutcome"
+            },
+            {
+              "displayName": "Failure",
+              "id": "failureOutcome"
+            },
+            {
+              "displayName": "Time Out",
+              "id": "timeoutOutcome"
+            }
+          ],
+          "_type": {
+            "_id": "PushRegistrationNode",
+            "collection": true,
+            "name": "Push Registration",
+            "version": "1.0"
+          },
+          "accountName": "USERNAME",
+          "bgColor": "0d2b3e",
+          "generateRecoveryCodes": false,
+          "imgUrl": "",
+          "issuer": "Cymbal Investments",
+          "scanQRCodeMessage": {
+            "en": "Scan this code with your authenticator app."
+          },
+          "timeout": 120,
+          "useJavascript": false
+        },
+        "620b08f7-95a8-5eed-9960-e42a60b7a449": {
+          "_id": "620b08f7-95a8-5eed-9960-e42a60b7a449",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "SessionDataNode",
+            "collection": true,
+            "name": "Get Session Data",
+            "version": "1.0"
+          },
+          "sessionDataKey": "UserToken",
+          "sharedStateKey": "userName"
+        },
+        "95618e1d-72a9-5329-b9b9-47bf1adf6041": {
+          "_id": "95618e1d-72a9-5329-b9b9-47bf1adf6041",
+          "_outcomes": [
+            {
+              "displayName": "Sent",
+              "id": "SENT"
+            },
+            {
+              "displayName": "Not Registered",
+              "id": "NOT_REGISTERED"
+            }
+          ],
+          "_type": {
+            "_id": "PushAuthenticationSenderNode",
+            "collection": true,
+            "name": "Push Sender",
+            "version": "1.0"
+          },
+          "captureFailure": false,
+          "contextInfo": true,
+          "customPayload": [],
+          "mandatory": true,
+          "messageTimeout": 120000,
+          "pushType": "CHALLENGE",
+          "userMessage": {
+            "en": "Replace this phone for Cymbal approvals?"
+          }
+        },
+        "b0a4140a-7d0a-5d9b-8390-bdae68d924a2": {
+          "_id": "b0a4140a-7d0a-5d9b-8390-bdae68d924a2",
+          "_outcomes": [
+            {
+              "displayName": "True",
+              "id": "true"
+            },
+            {
+              "displayName": "False",
+              "id": "false"
+            }
+          ],
+          "_type": {
+            "_id": "IdentifyExistingUserNode",
+            "collection": true,
+            "name": "Identify Existing User",
+            "version": "1.0"
+          },
+          "identifier": "userName",
+          "identityAttribute": "userName"
+        }
+      },
+      "saml2Entities": {},
+      "scripts": {},
+      "socialIdentityProviders": {},
+      "themes": [],
+      "tree": {
+        "_id": "Cymbal-PushSetup",
+        "description": "Cymbal Investments: set up a phone for approvals. A phone that is already set up has to approve the new one",
+        "enabled": true,
+        "entryNodeId": "620b08f7-95a8-5eed-9960-e42a60b7a449",
+        "identityResource": "managed/alpha_user",
+        "innerTreeOnly": false,
+        "mustRun": false,
+        "noSession": true,
+        "nodes": {
+          "06084d19-73de-5dc4-b954-b87ed42b254a": {
+            "connections": {
+              "DONE": "0dc08b0c-1e2e-558d-be63-e3d57970e3a5",
+              "EXITED": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Wait",
+            "nodeType": "PushWaitNode",
+            "version": "1.0",
+            "x": 1220,
+            "y": 200
+          },
+          "0dc08b0c-1e2e-558d-be63-e3d57970e3a5": {
+            "connections": {
+              "EXPIRED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "FALSE": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "TRUE": "10f0857a-8657-5982-8766-2efcd458d348",
+              "WAITING": "06084d19-73de-5dc4-b954-b87ed42b254a"
+            },
+            "displayName": "What was the answer",
+            "nodeType": "PushResultVerifierNode",
+            "version": "1.0",
+            "x": 980,
+            "y": 200
+          },
+          "10f0857a-8657-5982-8766-2efcd458d348": {
+            "connections": {
+              "failureOutcome": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "successOutcome": "70e691a5-1e33-4ac3-a356-e7b6d60d92e0",
+              "timeoutOutcome": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Register the phone",
+            "nodeType": "PushRegistrationNode",
+            "version": "1.0",
+            "x": 1460,
+            "y": 200
+          },
+          "620b08f7-95a8-5eed-9960-e42a60b7a449": {
+            "connections": {
+              "outcome": "b0a4140a-7d0a-5d9b-8390-bdae68d924a2"
+            },
+            "displayName": "Who is signed in",
+            "nodeType": "SessionDataNode",
+            "version": "1.0",
+            "x": 260,
+            "y": 200
+          },
+          "95618e1d-72a9-5329-b9b9-47bf1adf6041": {
+            "connections": {
+              "NOT_REGISTERED": "10f0857a-8657-5982-8766-2efcd458d348",
+              "SENT": "0dc08b0c-1e2e-558d-be63-e3d57970e3a5"
+            },
+            "displayName": "Ask on the phone",
+            "nodeType": "PushAuthenticationSenderNode",
+            "version": "1.0",
+            "x": 740,
+            "y": 200
+          },
+          "b0a4140a-7d0a-5d9b-8390-bdae68d924a2": {
+            "connections": {
+              "false": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "true": "95618e1d-72a9-5329-b9b9-47bf1adf6041"
+            },
+            "displayName": "Find the client",
+            "nodeType": "IdentifyExistingUserNode",
+            "version": "1.0",
+            "x": 500,
+            "y": 200
+          }
+        },
+        "staticNodes": {
+          "70e691a5-1e33-4ac3-a356-e7b6d60d92e0": {
+            "x": 1073,
+            "y": 30
+          },
+          "e301438c-0bd0-429c-ab0c-66126501069a": {
+            "x": 761,
+            "y": 401
+          },
+          "startNode": {
+            "x": 50,
+            "y": 25
+          }
+        },
+        "transactionalOnly": false,
+        "uiConfig": {
+          "categories": "[\"Cymbal\"]"
+        }
+      },
+      "variable": {}
+    }
+  }
+}

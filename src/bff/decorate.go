@@ -98,13 +98,15 @@ func (b *BFF) decorate(page []byte, s *Session) ([]byte, bool) {
 	head.AppendChild(el("link", attrs("rel", "stylesheet", "href", "/bff/assets/bff.css"+v)))
 	head.AppendChild(el("script", attrs("defer", "", "src", "/bff/assets/modal.js"+v)))
 	if s.signedIn() {
-		nav.AppendChild(el("details", attrs("class", "bff-menu"),
-			el("summary", nil, text(s.GivenName)),
-			el("div", nil,
-				el("button", attrs("type", "button", "data-journey", "Cymbal-Contact"), text("Edit profile")),
-				el("button", attrs("type", "button", "data-journey", "Cymbal-Password"), text("Change password")),
-				el("form", attrs("method", "POST", "action", "/bff/logout"),
-					el("button", attrs("type", "submit"), text("Sign out"))))))
+		items := el("div", nil,
+			el("button", attrs("type", "button", "data-journey", "Cymbal-Contact"), text("Edit profile")),
+			el("button", attrs("type", "button", "data-journey", "Cymbal-Password"), text("Change password")))
+		if b.agents != nil {
+			items.AppendChild(el("button", attrs("type", "button", "data-journey", "Cymbal-PushSetup"), text("Set up phone approval")))
+		}
+		items.AppendChild(el("form", attrs("method", "POST", "action", "/bff/logout"),
+			el("button", attrs("type", "submit"), text("Sign out"))))
+		nav.AppendChild(el("details", attrs("class", "bff-menu"), el("summary", nil, text(s.GivenName)), items))
 	} else {
 		nav.AppendChild(el("button", attrs("type", "button", "class", "bff-link", "data-journey", "Cymbal-SignIn"),
 			text("Sign in")))

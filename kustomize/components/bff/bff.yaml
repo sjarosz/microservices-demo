@@ -22,6 +22,8 @@ data:
   # The AIC realm, exactly as its discovery document spells the issuer.
   OIDC_ISSUER: ""
   OIDC_CLIENT_ID: "cymbal-bff"
+  # The personal agents that may connect, as client_id URLs separated by spaces. Empty turns this off: docs/poppy.md.
+  POPPY_AGENTS: ""
 ---
 apiVersion: v1
 kind: ServiceAccount

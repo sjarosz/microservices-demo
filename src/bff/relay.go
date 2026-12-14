@@ -19,10 +19,17 @@ const (
 	maxStep        = 1 << 20
 )
 
-// journeys are the only ones the relay runs: the tenant has others, and some ask for less. The value says whether
-// the journey changes the profile of a signed-in client. Those act on the user of the AIC session, which the BFF adds.
-var journeys = map[string]bool{"Cymbal-SignIn": false, "Cymbal-Register": false, "Cymbal-Contact": true,
-	"Cymbal-Password": true}
+type journeyKind int
+
+const (
+	signsIn   journeyKind = iota
+	forClient             // changes the profile of a signed-in client: acts on the AIC session, which the BFF adds
+	forAgent              // signs the client in for a personal agent's request, and not to the site
+)
+
+// journeys are the only ones the relay runs: the tenant has others, and some ask for less.
+var journeys = map[string]journeyKind{"Cymbal-SignIn": signsIn, "Cymbal-Register": signsIn, "Cymbal-Contact": forClient,
+	"Cymbal-Password": forClient, "Cymbal-PushSetup": forClient, agentSignIn: forAgent}
 
 func (b *BFF) discovery(w http.ResponseWriter, _ *http.Request) {
 	base := b.cfg.publicURL.String() + relayOAuthPath
@@ -58,13 +65,20 @@ func (b *BFF) authenticate(w http.ResponseWriter, r *http.Request) {
 		q.Set("authIndexType", "service")
 		q.Set("authIndexValue", name)
 	}
-	forClient, known := journeys[name]
+	kind, known := journeys[name]
 	if !known {
 		refuse(w, http.StatusForbidden, "This journey isn't available here.")
 		return
 	}
+	connectID, connect := "", (*connectRequest)(nil)
+	if kind == forAgent {
+		if connectID, connect = b.connecting(r); connect == nil {
+			refuse(w, http.StatusForbidden, "This request has expired. Go back to your assistant and start again.")
+			return
+		}
+	}
 	s, session := b.session(r), ""
-	if forClient {
+	if kind == forClient {
 		if !s.signedIn() {
 			refuse(w, http.StatusForbidden, "Your session has ended. Sign in again to continue.")
 			return
@@ -90,7 +104,7 @@ func (b *BFF) authenticate(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadGateway, "We can't reach sign-in right now. Try again in a minute.")
 		return
 	}
-	if forClient {
+	if kind == forClient {
 		b.profileStep(w, r, s, name, code, out, body == nil, done.SuccessURL != "" || done.TokenID != "")
 		return
 	}
@@ -104,8 +118,9 @@ func (b *BFF) authenticate(w http.ResponseWriter, r *http.Request) {
 	// From here on the browser may go away; the sign-in is finished or undone either way.
 	ctx := context.WithoutCancel(r.Context())
 	old := s
-	s, err = b.aic.signIn(ctx, done.TokenID)
-	if err == nil {
+	if kind == forAgent {
+		err = b.connectSignedIn(ctx, connectID, connect, done.TokenID)
+	} else if s, err = b.aic.signIn(ctx, done.TokenID); err == nil {
 		if _, err = b.save(w.Header(), s); err == nil && old != nil {
 			b.sessions.Delete(old.ID) // an id seen before sign-in is worth nothing afterwards
 		}
