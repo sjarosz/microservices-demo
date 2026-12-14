@@ -1,0 +1,234 @@
+{
+  "trees": {
+    "Cymbal-Register": {
+      "circlesOfTrust": {},
+      "emailTemplates": {},
+      "innerNodes": {
+        "18483d1e-4dd9-5c2f-800c-c2f67a75a3b6": {
+          "_id": "18483d1e-4dd9-5c2f-800c-c2f67a75a3b6",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "AttributeCollectorNode",
+            "collection": true,
+            "name": "Attribute Collector",
+            "version": "1.0"
+          },
+          "attributesToCollect": [
+            "givenName",
+            "sn",
+            "mail"
+          ],
+          "identityAttribute": "userName",
+          "required": true,
+          "validateInputs": true
+        },
+        "5dec8a6b-ab41-5ed6-99af-5cbf50b0c4b0": {
+          "_id": "5dec8a6b-ab41-5ed6-99af-5cbf50b0c4b0",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "ValidatedUsernameNode",
+            "collection": true,
+            "name": "Platform Username",
+            "version": "1.0"
+          },
+          "autocompleteValues": [],
+          "usernameAttribute": "userName",
+          "validateInput": true
+        },
+        "a458e3bb-7638-5d49-b284-e4b781adabaf": {
+          "_id": "a458e3bb-7638-5d49-b284-e4b781adabaf",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "ValidatedPasswordNode",
+            "collection": true,
+            "name": "Platform Password",
+            "version": "1.0"
+          },
+          "passwordAttribute": "password",
+          "validateInput": true
+        },
+        "b7acc17f-81d0-5add-9873-b294958ddd56": {
+          "_id": "b7acc17f-81d0-5add-9873-b294958ddd56",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "AcceptTermsAndConditionsNode",
+            "collection": true,
+            "name": "Accept Terms and Conditions",
+            "version": "1.0"
+          }
+        }
+      },
+      "nodes": {
+        "2376118c-4487-506a-a6e9-d2d5814c32fc": {
+          "_id": "2376118c-4487-506a-a6e9-d2d5814c32fc",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "PageNode",
+            "collection": true,
+            "name": "Page Node",
+            "version": "1.0"
+          },
+          "nodes": [
+            {
+              "_id": "5dec8a6b-ab41-5ed6-99af-5cbf50b0c4b0",
+              "displayName": "Username",
+              "nodeType": "ValidatedUsernameNode",
+              "nodeVersion": "1.0"
+            },
+            {
+              "_id": "18483d1e-4dd9-5c2f-800c-c2f67a75a3b6",
+              "displayName": "Name and email",
+              "nodeType": "AttributeCollectorNode",
+              "nodeVersion": "1.0"
+            },
+            {
+              "_id": "a458e3bb-7638-5d49-b284-e4b781adabaf",
+              "displayName": "Password",
+              "nodeType": "ValidatedPasswordNode",
+              "nodeVersion": "1.0"
+            },
+            {
+              "_id": "b7acc17f-81d0-5add-9873-b294958ddd56",
+              "displayName": "Terms",
+              "nodeType": "AcceptTermsAndConditionsNode",
+              "nodeVersion": "1.0"
+            }
+          ],
+          "pageDescription": {
+            "en": ""
+          },
+          "pageHeader": {
+            "en": "Open an account"
+          }
+        },
+        "2875a4a3-92b1-5ba5-aa6c-818121ee8383": {
+          "_id": "2875a4a3-92b1-5ba5-aa6c-818121ee8383",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "IncrementLoginCountNode",
+            "collection": true,
+            "name": "Increment Login Count",
+            "version": "1.0"
+          },
+          "identityAttribute": "userName"
+        },
+        "5215e0cb-e434-5749-9950-38a0791b7819": {
+          "_id": "5215e0cb-e434-5749-9950-38a0791b7819",
+          "_outcomes": [
+            {
+              "displayName": "Created",
+              "id": "CREATED"
+            },
+            {
+              "displayName": "Failed",
+              "id": "FAILURE"
+            }
+          ],
+          "_type": {
+            "_id": "CreateObjectNode",
+            "collection": true,
+            "name": "Create Object",
+            "version": "1.0"
+          },
+          "identityResource": "managed/alpha_user"
+        }
+      },
+      "saml2Entities": {},
+      "scripts": {},
+      "socialIdentityProviders": {},
+      "themes": [],
+      "tree": {
+        "_id": "Cymbal-Register",
+        "description": "Cymbal Investments: open an account",
+        "enabled": true,
+        "entryNodeId": "2376118c-4487-506a-a6e9-d2d5814c32fc",
+        "identityResource": "managed/alpha_user",
+        "innerTreeOnly": false,
+        "mustRun": false,
+        "noSession": false,
+        "nodes": {
+          "2376118c-4487-506a-a6e9-d2d5814c32fc": {
+            "connections": {
+              "outcome": "5215e0cb-e434-5749-9950-38a0791b7819"
+            },
+            "displayName": "Your details",
+            "nodeType": "PageNode",
+            "version": "1.0",
+            "x": 260,
+            "y": 200
+          },
+          "2875a4a3-92b1-5ba5-aa6c-818121ee8383": {
+            "connections": {
+              "outcome": "70e691a5-1e33-4ac3-a356-e7b6d60d92e0"
+            },
+            "displayName": "Count the sign-in",
+            "nodeType": "IncrementLoginCountNode",
+            "version": "1.0",
+            "x": 740,
+            "y": 200
+          },
+          "5215e0cb-e434-5749-9950-38a0791b7819": {
+            "connections": {
+              "CREATED": "2875a4a3-92b1-5ba5-aa6c-818121ee8383",
+              "FAILURE": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Create the client",
+            "nodeType": "CreateObjectNode",
+            "version": "1.0",
+            "x": 500,
+            "y": 200
+          }
+        },
+        "staticNodes": {
+          "70e691a5-1e33-4ac3-a356-e7b6d60d92e0": {
+            "x": 1073,
+            "y": 30
+          },
+          "e301438c-0bd0-429c-ab0c-66126501069a": {
+            "x": 761,
+            "y": 401
+          },
+          "startNode": {
+            "x": 50,
+            "y": 25
+          }
+        },
+        "transactionalOnly": false,
+        "uiConfig": {
+          "categories": "[\"Cymbal\"]"
+        }
+      },
+      "variable": {}
+    }
+  }
+}

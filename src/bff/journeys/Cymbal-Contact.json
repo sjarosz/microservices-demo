@@ -1,0 +1,205 @@
+{
+  "trees": {
+    "Cymbal-Contact": {
+      "circlesOfTrust": {},
+      "emailTemplates": {},
+      "innerNodes": {
+        "c5d4f4ef-1674-5690-aab9-3dea2aab13f1": {
+          "_id": "c5d4f4ef-1674-5690-aab9-3dea2aab13f1",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "AttributeCollectorNode",
+            "collection": true,
+            "name": "Attribute Collector",
+            "version": "1.0"
+          },
+          "attributesToCollect": [
+            "telephoneNumber",
+            "postalAddress",
+            "city",
+            "stateProvince",
+            "postalCode",
+            "country"
+          ],
+          "identityAttribute": "userName",
+          "required": false,
+          "validateInputs": true
+        },
+        "efa19443-62bb-5ac7-9f8a-eee8f0e7fe25": {
+          "_id": "efa19443-62bb-5ac7-9f8a-eee8f0e7fe25",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "AttributeCollectorNode",
+            "collection": true,
+            "name": "Attribute Collector",
+            "version": "1.0"
+          },
+          "attributesToCollect": [
+            "givenName",
+            "sn",
+            "mail"
+          ],
+          "identityAttribute": "userName",
+          "required": true,
+          "validateInputs": true
+        }
+      },
+      "nodes": {
+        "48024140-47ab-5e14-8a47-f469f82a3a6c": {
+          "_id": "48024140-47ab-5e14-8a47-f469f82a3a6c",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "SessionDataNode",
+            "collection": true,
+            "name": "Get Session Data",
+            "version": "1.0"
+          },
+          "sessionDataKey": "UserToken",
+          "sharedStateKey": "userName"
+        },
+        "90529c52-52af-595e-a0e9-dba45763a65a": {
+          "_id": "90529c52-52af-595e-a0e9-dba45763a65a",
+          "_outcomes": [
+            {
+              "displayName": "Patched",
+              "id": "PATCHED"
+            },
+            {
+              "displayName": "Failed",
+              "id": "FAILURE"
+            }
+          ],
+          "_type": {
+            "_id": "PatchObjectNode",
+            "collection": true,
+            "name": "Patch Object",
+            "version": "1.0"
+          },
+          "identityAttribute": "userName",
+          "identityResource": "managed/alpha_user",
+          "ignoredFields": [
+            "userName",
+            "password"
+          ],
+          "patchAsObject": false
+        },
+        "e3eb738f-1d2c-5499-903e-a9db65d281da": {
+          "_id": "e3eb738f-1d2c-5499-903e-a9db65d281da",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "PageNode",
+            "collection": true,
+            "name": "Page Node",
+            "version": "1.0"
+          },
+          "nodes": [
+            {
+              "_id": "efa19443-62bb-5ac7-9f8a-eee8f0e7fe25",
+              "displayName": "Name and email",
+              "nodeType": "AttributeCollectorNode",
+              "nodeVersion": "1.0"
+            },
+            {
+              "_id": "c5d4f4ef-1674-5690-aab9-3dea2aab13f1",
+              "displayName": "Phone and address",
+              "nodeType": "AttributeCollectorNode",
+              "nodeVersion": "1.0"
+            }
+          ],
+          "pageDescription": {
+            "en": ""
+          },
+          "pageHeader": {
+            "en": "Edit profile"
+          }
+        }
+      },
+      "saml2Entities": {},
+      "scripts": {},
+      "socialIdentityProviders": {},
+      "themes": [],
+      "tree": {
+        "_id": "Cymbal-Contact",
+        "description": "Cymbal Investments: change name and contact details",
+        "enabled": true,
+        "entryNodeId": "48024140-47ab-5e14-8a47-f469f82a3a6c",
+        "identityResource": "managed/alpha_user",
+        "innerTreeOnly": false,
+        "mustRun": false,
+        "noSession": true,
+        "nodes": {
+          "48024140-47ab-5e14-8a47-f469f82a3a6c": {
+            "connections": {
+              "outcome": "e3eb738f-1d2c-5499-903e-a9db65d281da"
+            },
+            "displayName": "Who is signed in",
+            "nodeType": "SessionDataNode",
+            "version": "1.0",
+            "x": 260,
+            "y": 200
+          },
+          "90529c52-52af-595e-a0e9-dba45763a65a": {
+            "connections": {
+              "FAILURE": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "PATCHED": "70e691a5-1e33-4ac3-a356-e7b6d60d92e0"
+            },
+            "displayName": "Save",
+            "nodeType": "PatchObjectNode",
+            "version": "1.0",
+            "x": 740,
+            "y": 200
+          },
+          "e3eb738f-1d2c-5499-903e-a9db65d281da": {
+            "connections": {
+              "outcome": "90529c52-52af-595e-a0e9-dba45763a65a"
+            },
+            "displayName": "Contact details",
+            "nodeType": "PageNode",
+            "version": "1.0",
+            "x": 500,
+            "y": 200
+          }
+        },
+        "staticNodes": {
+          "70e691a5-1e33-4ac3-a356-e7b6d60d92e0": {
+            "x": 1073,
+            "y": 30
+          },
+          "e301438c-0bd0-429c-ab0c-66126501069a": {
+            "x": 761,
+            "y": 401
+          },
+          "startNode": {
+            "x": 50,
+            "y": 25
+          }
+        },
+        "transactionalOnly": false,
+        "uiConfig": {
+          "categories": "[\"Cymbal\"]"
+        }
+      },
+      "variable": {}
+    }
+  }
+}

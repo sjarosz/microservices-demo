@@ -1,0 +1,259 @@
+{
+  "trees": {
+    "Cymbal-SignIn": {
+      "circlesOfTrust": {},
+      "emailTemplates": {},
+      "innerNodes": {
+        "b33cf304-1553-5399-ad57-dea22f84a6b5": {
+          "_id": "b33cf304-1553-5399-ad57-dea22f84a6b5",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "ValidatedPasswordNode",
+            "collection": true,
+            "name": "Platform Password",
+            "version": "1.0"
+          },
+          "passwordAttribute": "password",
+          "validateInput": false
+        },
+        "d953ad80-3374-532a-ae65-1940e47dac2b": {
+          "_id": "d953ad80-3374-532a-ae65-1940e47dac2b",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "ValidatedUsernameNode",
+            "collection": true,
+            "name": "Platform Username",
+            "version": "1.0"
+          },
+          "autocompleteValues": [],
+          "usernameAttribute": "userName",
+          "validateInput": false
+        }
+      },
+      "nodes": {
+        "140922a1-e053-5e04-8bf7-5f9a16ff9498": {
+          "_id": "140922a1-e053-5e04-8bf7-5f9a16ff9498",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "IncrementLoginCountNode",
+            "collection": true,
+            "name": "Increment Login Count",
+            "version": "1.0"
+          },
+          "identityAttribute": "userName"
+        },
+        "6d973282-c4a1-5839-b187-8cfac15bf126": {
+          "_id": "6d973282-c4a1-5839-b187-8cfac15bf126",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "AccountLockoutNode",
+            "collection": true,
+            "name": "Account Lockout",
+            "version": "1.0"
+          },
+          "lockAction": "LOCK"
+        },
+        "a89597f4-ee9e-5825-94a7-370040611292": {
+          "_id": "a89597f4-ee9e-5825-94a7-370040611292",
+          "_outcomes": [
+            {
+              "displayName": "Outcome",
+              "id": "outcome"
+            }
+          ],
+          "_type": {
+            "_id": "PageNode",
+            "collection": true,
+            "name": "Page Node",
+            "version": "1.0"
+          },
+          "nodes": [
+            {
+              "_id": "d953ad80-3374-532a-ae65-1940e47dac2b",
+              "displayName": "Username",
+              "nodeType": "ValidatedUsernameNode",
+              "nodeVersion": "1.0"
+            },
+            {
+              "_id": "b33cf304-1553-5399-ad57-dea22f84a6b5",
+              "displayName": "Password",
+              "nodeType": "ValidatedPasswordNode",
+              "nodeVersion": "1.0"
+            }
+          ],
+          "pageDescription": {
+            "en": ""
+          },
+          "pageHeader": {
+            "en": "Sign in"
+          }
+        },
+        "b6f2f3ef-b2d0-5b6a-a8c6-47eed69dfdf4": {
+          "_id": "b6f2f3ef-b2d0-5b6a-a8c6-47eed69dfdf4",
+          "_outcomes": [
+            {
+              "displayName": "True",
+              "id": "TRUE"
+            },
+            {
+              "displayName": "False",
+              "id": "FALSE"
+            },
+            {
+              "displayName": "Locked",
+              "id": "LOCKED"
+            },
+            {
+              "displayName": "Cancelled",
+              "id": "CANCELLED"
+            },
+            {
+              "displayName": "Expired",
+              "id": "EXPIRED"
+            }
+          ],
+          "_type": {
+            "_id": "IdentityStoreDecisionNode",
+            "collection": true,
+            "name": "Identity Store Decision",
+            "version": "1.0"
+          },
+          "minimumPasswordLength": 8,
+          "mixedCaseForPasswordChangeMessages": false,
+          "useUniversalIdForUsername": false
+        },
+        "f2aa2125-d7b7-5097-b5bd-a53b0573a3a6": {
+          "_id": "f2aa2125-d7b7-5097-b5bd-a53b0573a3a6",
+          "_outcomes": [
+            {
+              "displayName": "Retry",
+              "id": "Retry"
+            },
+            {
+              "displayName": "Reject",
+              "id": "Reject"
+            }
+          ],
+          "_type": {
+            "_id": "RetryLimitDecisionNode",
+            "collection": true,
+            "name": "Retry Limit Decision",
+            "version": "1.0"
+          },
+          "incrementUserAttributeOnFailure": true,
+          "retryLimit": 5
+        }
+      },
+      "saml2Entities": {},
+      "scripts": {},
+      "socialIdentityProviders": {},
+      "themes": [],
+      "tree": {
+        "_id": "Cymbal-SignIn",
+        "description": "Cymbal Investments: sign in with a password",
+        "enabled": true,
+        "entryNodeId": "a89597f4-ee9e-5825-94a7-370040611292",
+        "identityResource": "managed/alpha_user",
+        "innerTreeOnly": false,
+        "mustRun": false,
+        "noSession": false,
+        "nodes": {
+          "140922a1-e053-5e04-8bf7-5f9a16ff9498": {
+            "connections": {
+              "outcome": "70e691a5-1e33-4ac3-a356-e7b6d60d92e0"
+            },
+            "displayName": "Count the sign-in",
+            "nodeType": "IncrementLoginCountNode",
+            "version": "1.0",
+            "x": 1220,
+            "y": 200
+          },
+          "6d973282-c4a1-5839-b187-8cfac15bf126": {
+            "connections": {
+              "outcome": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Lock the account",
+            "nodeType": "AccountLockoutNode",
+            "version": "1.0",
+            "x": 980,
+            "y": 200
+          },
+          "a89597f4-ee9e-5825-94a7-370040611292": {
+            "connections": {
+              "outcome": "b6f2f3ef-b2d0-5b6a-a8c6-47eed69dfdf4"
+            },
+            "displayName": "Sign in",
+            "nodeType": "PageNode",
+            "version": "1.0",
+            "x": 260,
+            "y": 200
+          },
+          "b6f2f3ef-b2d0-5b6a-a8c6-47eed69dfdf4": {
+            "connections": {
+              "CANCELLED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "EXPIRED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "FALSE": "f2aa2125-d7b7-5097-b5bd-a53b0573a3a6",
+              "LOCKED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "TRUE": "140922a1-e053-5e04-8bf7-5f9a16ff9498"
+            },
+            "displayName": "Check password",
+            "nodeType": "IdentityStoreDecisionNode",
+            "version": "1.0",
+            "x": 500,
+            "y": 200
+          },
+          "f2aa2125-d7b7-5097-b5bd-a53b0573a3a6": {
+            "connections": {
+              "Reject": "6d973282-c4a1-5839-b187-8cfac15bf126",
+              "Retry": "a89597f4-ee9e-5825-94a7-370040611292"
+            },
+            "displayName": "Retry limit",
+            "nodeType": "RetryLimitDecisionNode",
+            "version": "1.0",
+            "x": 740,
+            "y": 200
+          }
+        },
+        "staticNodes": {
+          "70e691a5-1e33-4ac3-a356-e7b6d60d92e0": {
+            "x": 1073,
+            "y": 30
+          },
+          "e301438c-0bd0-429c-ab0c-66126501069a": {
+            "x": 761,
+            "y": 401
+          },
+          "startNode": {
+            "x": 50,
+            "y": 25
+          }
+        },
+        "transactionalOnly": false,
+        "uiConfig": {
+          "categories": "[\"Cymbal\"]"
+        }
+      },
+      "variable": {}
+    }
+  }
+}

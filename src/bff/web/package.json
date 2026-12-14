@@ -1,0 +1,11 @@
+{
+  "name": "cymbal-bff-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "esbuild modal.ts --bundle --minify --format=iife --target=es2022 --legal-comments=eof --outfile=../assets/modal.js"
+  },
+  "dependencies": { "@forgerock/journey-client": "2.5.0" },
+  "devDependencies": { "esbuild": "^0.25.0", "typescript": "5.8.3" }
+}

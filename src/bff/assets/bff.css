@@ -1,0 +1,25 @@
+/* What the BFF adds to the site: the sign-in controls in the header, and the modal. Colors come from the site. */
+.bff-link { border: 0; background: none; padding: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.bff-link:hover { text-decoration: underline; }
+.bff-menu { position: relative; }
+.bff-menu summary { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink); cursor: pointer; }
+.bff-menu > div { position: absolute; right: 0; z-index: 5; min-width: 190px; margin-top: 10px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgb(13 43 62 / .14); }
+.bff-menu > div button { width: 100%; padding: 9px 12px; border: 0; border-radius: 5px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.bff-menu > div button:hover { background: var(--wash); }
+
+.bff-modal { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 28px 32px 32px; border: 0; border-radius: 10px; color: var(--text); overflow: auto; }
+.bff-modal::backdrop { background: rgb(13 43 62 / .55); }
+.bff-modal header { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.bff-modal h2 { font: 600 28px/1.2 'Source Serif 4', serif; }
+.bff-modal h2:focus { outline: none; }
+.bff-close { flex: none; width: 36px; height: 36px; margin: -4px -8px 0 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer; }
+.bff-close:hover { background: var(--wash); color: var(--ink); }
+.bff-modal form > .button { width: 100%; margin-top: 24px; }
+.bff-modal .button:disabled { opacity: .6; cursor: progress; }
+.bff-problem { margin: 16px 0 0; padding: 10px 14px; border-radius: 6px; background: #fdf0ee; color: #8c2415; }
+.bff-field-problem { margin: 4px 0 0; font-size: 14px; color: #8c2415; }
+.bff-modal [aria-invalid=true] { border-color: #b3321f; }
+.bff-modal details { margin-top: 18px; font-size: 14px; }
+.bff-terms { max-height: 160px; overflow: auto; white-space: pre-wrap; }
+.bff-switch { margin: 20px 0 0; text-align: center; }
+.bff-switch button { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
