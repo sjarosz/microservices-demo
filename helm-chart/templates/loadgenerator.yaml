@@ -19,7 +19,7 @@ kind: ServiceAccount
 metadata:
   name: {{ .Values.loadGenerator.name }}
   namespace: {{.Release.Namespace}}
-  {{- if not .Values.serviceAccounts.annotationsOnlyForCartservice }}
+  {{- if not .Values.serviceAccounts.annotationsOnlyForProposalservice }}
   {{- with .Values.serviceAccounts.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}

@@ -1,6 +1,6 @@
 # Development Guide 
 
-This doc explains how to build and run the Online Boutique source code locally using the `skaffold` command-line tool.  
+This doc explains how to build and run the Cymbal Investments source code locally using the `skaffold` command-line tool.  
 
 ## Prerequisites
 
@@ -121,7 +121,7 @@ This doc explains how to build and run the Online Boutique source code locally u
 
 ## Adding a new microservice
 
-In general, the set of core microservices for Online Boutique is fairly complete and unlikely to change in the future, but it can be useful to add an additional optional microservice that can be deployed to complement the core services.
+In general, the set of core microservices for Cymbal Investments is fairly complete and unlikely to change in the future, but it can be useful to add an additional optional microservice that can be deployed to complement the core services.
 
 See the [Adding a new microservice](adding-new-microservice.md) guide for instructions on how to add a new microservice.
 

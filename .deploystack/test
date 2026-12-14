@@ -150,25 +150,25 @@ section_open "Testing Google Kubernetes Engine cluster exists"
     evalTest 'gcloud container clusters describe online-boutique --format="value(name)" --region $REGION' "online-boutique"
 section_close
 
-section_open "Testing Online Boutique's services are running"
-    evalTest "kubectl get deployment adservice --no-headers -o=name 2> /dev/null"  "deployment.apps/adservice"
-    evalTest "kubectl get deployment cartservice --no-headers -o=name 2> /dev/null"  "deployment.apps/cartservice"
-    evalTest "kubectl get deployment checkoutservice --no-headers -o=name 2> /dev/null"  "deployment.apps/checkoutservice"
+section_open "Testing Cymbal Investments's services are running"
+    evalTest "kubectl get deployment insightservice --no-headers -o=name 2> /dev/null"  "deployment.apps/insightservice"
+    evalTest "kubectl get deployment proposalservice --no-headers -o=name 2> /dev/null"  "deployment.apps/proposalservice"
+    evalTest "kubectl get deployment investmentservice --no-headers -o=name 2> /dev/null"  "deployment.apps/investmentservice"
     evalTest "kubectl get deployment currencyservice --no-headers -o=name 2> /dev/null"  "deployment.apps/currencyservice"
-    evalTest "kubectl get deployment emailservice --no-headers -o=name 2> /dev/null"  "deployment.apps/emailservice"
+    evalTest "kubectl get deployment notificationservice --no-headers -o=name 2> /dev/null"  "deployment.apps/notificationservice"
     evalTest "kubectl get deployment loadgenerator --no-headers -o=name 2> /dev/null"  "deployment.apps/loadgenerator"
-    evalTest "kubectl get deployment paymentservice --no-headers -o=name 2> /dev/null"  "deployment.apps/paymentservice"
-    evalTest "kubectl get deployment productcatalogservice --no-headers -o=name 2> /dev/null"  "deployment.apps/productcatalogservice"
+    evalTest "kubectl get deployment fundingservice --no-headers -o=name 2> /dev/null"  "deployment.apps/fundingservice"
+    evalTest "kubectl get deployment fundcatalogservice --no-headers -o=name 2> /dev/null"  "deployment.apps/fundcatalogservice"
     evalTest "kubectl get deployment recommendationservice --no-headers -o=name 2> /dev/null"  "deployment.apps/recommendationservice"
-    evalTest "kubectl get deployment redis-cart --no-headers -o=name 2> /dev/null"  "deployment.apps/redis-cart"
-    evalTest "kubectl get deployment shippingservice --no-headers -o=name 2> /dev/null"  "deployment.apps/shippingservice"
+    evalTest "kubectl get deployment redis-proposal --no-headers -o=name 2> /dev/null"  "deployment.apps/redis-proposal"
+    evalTest "kubectl get deployment settlementservice --no-headers -o=name 2> /dev/null"  "deployment.apps/settlementservice"
 section_close
 
 sleep 120
 
 ENDPOINT=$( kubectl get service frontend-external --no-headers 2> /dev/null | awk '{print $4}')
 
-section_open "Testing Online Boutique's front-end is working"
+section_open "Testing Cymbal Investments's front-end is working"
     evalTest 'curl -s -o /dev/null -w "%{http_code}" $ENDPOINT' "200"
 section_close
 

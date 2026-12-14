@@ -30,7 +30,7 @@ spec:
           app: frontend
     - podSelector:
         matchLabels:
-          app: checkoutservice
+          app: investmentservice
     ports:
      - port: 7000
        protocol: TCP

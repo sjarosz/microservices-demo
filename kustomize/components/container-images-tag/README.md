@@ -1,10 +1,10 @@
-# Update the container image tag of the Online Boutique apps
+# Update the container image tag of the Cymbal Investments apps
 
-By default, the Online Boutique apps are targeting the latest release version (see the list of versions [here](https://github.com/GoogleCloudPlatform/microservices-demo/releases)). You may need to change this image tag to target a specific version, this Kustomize variation will help you setting this up.
+By default, the Cymbal Investments apps are targeting the latest release version (see the list of versions [here](https://github.com/GoogleCloudPlatform/microservices-demo/releases)). You may need to change this image tag to target a specific version, this Kustomize variation will help you setting this up.
 
 ## Change the default container image tag via Kustomize
 
-To automate the deployment of the Online Boutique apps with a specific container imag tag, you can leverage the following variation with [Kustomize](../..).
+To automate the deployment of the Cymbal Investments apps with a specific container imag tag, you can leverage the following variation with [Kustomize](../..).
 
 From the `kustomize/` folder at the root level of this repository, execute this command:
 

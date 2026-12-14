@@ -23,30 +23,30 @@ build:
   # must provide a "default repo" using one of the methods described
   # here:
   # https://skaffold.dev/docs/concepts/#image-repository-handling
-  - image: emailservice
-    context: src/emailservice
-  - image: productcatalogservice
-    context: src/productcatalogservice
+  - image: notificationservice
+    context: src/notificationservice
+  - image: fundcatalogservice
+    context: src/fundcatalogservice
   - image: recommendationservice
     context: src/recommendationservice
-  - image: shoppingassistantservice
-    context: src/shoppingassistantservice
-  - image: shippingservice
-    context: src/shippingservice
-  - image: checkoutservice
-    context: src/checkoutservice
-  - image: paymentservice
-    context: src/paymentservice
+  - image: advisorassistantservice
+    context: src/advisorassistantservice
+  - image: settlementservice
+    context: src/settlementservice
+  - image: investmentservice
+    context: src/investmentservice
+  - image: fundingservice
+    context: src/fundingservice
   - image: currencyservice
     context: src/currencyservice
-  - image: cartservice
-    context: src/cartservice/src
+  - image: proposalservice
+    context: src/proposalservice/src
     docker:
       dockerfile: Dockerfile
   - image: frontend
     context: src/frontend
-  - image: adservice
-    context: src/adservice
+  - image: insightservice
+    context: src/insightservice
   tagPolicy:
     gitCommit: {}
   local:
@@ -73,7 +73,7 @@ profiles:
       diskSizeGb: 300
       machineType: N1_HIGHCPU_32
       timeout: 4000s
-# "debug" profile replaces the default Dockerfile in cartservice with Dockerfile.debug,
+# "debug" profile replaces the default Dockerfile in proposalservice with Dockerfile.debug,
 # which enables debugging via skaffold.
 #
 # This profile is used by default when running skaffold debug.

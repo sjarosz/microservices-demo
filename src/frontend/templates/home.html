@@ -15,66 +15,47 @@
 -->
 
 {{ define "home" }}
-
 {{ template "header" . }}
-<div {{ with $.platform_css }} class="{{.}}" {{ end }}>
-  <span class="platform-flag">
-    {{$.platform_name}}
-  </span>
-</div>
-<main role="main" class="home">
+<main>
+    <section class="hero">
+        <div class="wrap">
+            <h1>Investing for the long term, alongside you.</h1>
+            <p>We manage portfolios for individuals, families and institutions around the world. Choose from {{ $.fund_count }} funds, build a proposal and invest when you're ready.</p>
+            <a class="button" href="#funds">Explore our funds</a>
+        </div>
+    </section>
 
-  <!-- The image at the top of the home page, displayed on smaller screens. -->
-  <div class="home-mobile-hero-banner d-lg-none"></div>
+    <section class="wrap steps" aria-label="How it works">
+        <div><h2>Choose your funds</h2><p>Compare the objective, risk level and cost of each fund.</p></div>
+        <div><h2>Review your proposal</h2><p>See your mix of assets, overall risk and yearly cost before you commit.</p></div>
+        <div><h2>Fund and settle</h2><p>Pay from your bank account. Your shares settle the next business day.</p></div>
+    </section>
 
-  <div class="container-fluid">
-    <div class="row">
-
-      <!-- The image on the left of the home page, displayed on larger screens. -->
-      <!--<div class="col-4 d-none d-lg-block home-desktop-left-image"></div>-->
-      <!-- @TODO: removed temporarily. When uncommenting, also replace below div with this -->
-      <!--<div class="col-12 col-lg-8">-->
-
-      <div class="col-12 col-lg-12 px-10-percent">
-
-        <div class="row hot-products-row px-xl-6">
-
-          <div class="col-12">
-            <h3>Hot Products</h3>
-          </div>
-
-          {{ range $.products }}
-          <div class="col-md-4 hot-product-card">
-            <a href="{{ $.baseUrl }}/product/{{.Item.Id}}">
-              <img loading="lazy" src="{{ $.baseUrl }}{{.Item.Picture}}">
-              <div class="hot-product-card-img-overlay"></div>
-            </a>
-            <div>
-              <div class="hot-product-card-name">{{ .Item.Name }}</div>
-              <div class="hot-product-card-price">{{ renderMoney .Price }}</div>
+    <div class="wrap" id="funds">
+        {{ range $.asset_classes }}
+        <section class="fund-class">
+            <h2>{{ .Name }}</h2>
+            <div class="fund-grid">
+                {{ range .Funds }}
+                <a class="fund-card" href="{{ $.baseUrl }}/fund/{{ .Item.Id }}">
+                    <img loading="lazy" src="{{ $.baseUrl }}{{ .Item.Picture }}" alt="">
+                    <div class="fund-card-body">
+                        <h3>{{ .Item.Name }}</h3>
+                        <p>{{ .Item.Objective }}</p>
+                        <dl>
+                            <div><dt>Share price</dt><dd>{{ renderMoney .Nav }}</dd></div>
+                            <div><dt>Yearly cost</dt><dd>{{ renderPercent .Item.ExpenseRatioBps }}</dd></div>
+                            <div><dt>Risk</dt><dd>{{ template "risk" .Item.RiskLevel }}</dd></div>
+                        </dl>
+                    </div>
+                </a>
+                {{ end }}
             </div>
-          </div>
-          {{ end }}
-
-        </div>
-
-        <!-- Footer for larger screens. -->
-        <div class="row d-none d-lg-block home-desktop-footer-row">
-          <div class="col-12 p-0">
-            {{ template "footer" . }}
-          </div>
-        </div>
-
-      </div>
-
+        </section>
+        {{ end }}
     </div>
-  </div>
 
+    {{ if $.insight }}{{ template "insight" $ }}{{ end }}
 </main>
-
-<!-- Footer for smaller screens. -->
-<div class="d-lg-none">
-  {{ template "footer" . }}
-</div>
-
+{{ template "footer" . }}
 {{ end }}

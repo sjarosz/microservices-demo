@@ -1,11 +1,11 @@
-# Add a suffix to the image tag of the Online Boutique container images
+# Add a suffix to the image tag of the Cymbal Investments container images
 
-You may want to add a suffix to the Online Boutique container image tag to target a specific version.
+You may want to add a suffix to the Cymbal Investments container image tag to target a specific version.
 The Kustomize Component inside this folder can help.
 
 ## Add a suffix to the container image tag via Kustomize
 
-To automate the deployment of the Online Boutique apps with a suffix added to the container imag tag, you can leverage the following variation with [Kustomize](../..).
+To automate the deployment of the Cymbal Investments apps with a suffix added to the container imag tag, you can leverage the following variation with [Kustomize](../..).
 
 From the `kustomize/` folder at the root level of this repository, execute this command:
 

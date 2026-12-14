@@ -17,28 +17,22 @@
 {{ define "assistant" }}
 
 {{ template "header" . }}
-<div {{ with $.platform_css }} class="{{.}}" {{ end }}>
-  <span class="platform-flag">
-    {{$.platform_name}}
-  </span>
-</div>
 
 <main role="main">
-  <div class="container">
-    <div class="row">
-      <div class="col-md-12">
+  <div class="wrap">
+    <div>
+      <div>
         <div id="chat-modal" class="chat-modal">
           <div id="bot-messages" class="bot-messages">
             <p class="bot-message">
-              <span class="bot-message-text">Hi, I'm the Cymbal Shops assistant. I can help you with your shopping experience.</span>
+              <span class="bot-message-text">Hi, I'm the {{ $.brand_name }} assistant. Tell me your goal and how long you plan to invest, and I'll suggest funds to look at.</span>
             </p>
             <p class="bot-message">
-              <span class="bot-message-text">What can I help you with?</span>
+              <span class="bot-message-text">What are you investing for?</span>
             </p>
           </div>
           <div class="bot-input">
-            <input id="bot-input-text" type="text" style="margin-right: 30px;" class="bot-input-text" placeholder="Recommend me items...">
-            <input type="file" class="bot-input-file-button"  onchange="getBase64()">
+            <input id="bot-input-text" type="text" style="margin-right: 30px;" class="bot-input-text" placeholder="I'm saving for retirement in 20 years">
             <button id="bot-input-button" class="bot-input-button">Send</button>
           </div>
         </div>
@@ -48,19 +42,6 @@
 </main>
 
 <script>
-  var image;
-  function getBase64 ()  {
-    var file = document.querySelector('input[type=file]')['files'][0];
-    var reader = new FileReader();
-    var baseString;
-    reader.onloadend = function () {
-      baseString = reader.result;
-      console.log(baseString);
-      image = baseString;
-    };
-    reader.readAsDataURL(file);
-  }
-
   function extractIdsFromString(message) {
     const idPattern = /\[([a-zA-Z0-9-]+)\]/g;
     const matches = message.matchAll(idPattern);
@@ -98,19 +79,11 @@
     console.log("message: " + message);
     const usermessage = document.createElement("p");
     const userMessageSpan = document.createElement("span");
-    const imageDivElement = document.createElement("div");
-    imageDivElement.classList.add("user-image-div")
-    const imageElement = document.createElement("img");
-    imageElement.src = image;
-    imageElement.classList.add("user-image");
-    imageElement.onerror = function() { this.style.display = 'none'; };
     userMessageSpan.innerText = message;
     userMessageSpan.classList.add("user-message-text");
     usermessage.classList.add("user-message");
     usermessage.appendChild(userMessageSpan);
     botMessages.appendChild(usermessage);
-    imageDivElement.appendChild(imageElement);
-    botMessages.appendChild(imageDivElement);
     botMessages.scrollTo(0, botMessages.scrollHeight);
     botinput.value = "";
 
@@ -130,73 +103,72 @@
     botMessages.appendChild(botMessage);
     botMessages.scrollTo(0, botMessages.scrollHeight);
 
-    // Request a response from the Shopping Assistant
+    // Request a response from the Advisor Assistant
     const response = await fetch("{{ $.baseUrl }}/bot", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        message: message,
-        image: image
+        message: message
       }),
     });
     const responseJson = await response.json();
     console.log(responseJson);
 
-    // Fetch the product IDs from the response
+    // Fetch the fund IDs from the response
     const extractedIds = extractIdsFromString(responseJson.message);
     console.log(extractedIds);
 
     // Replace the placeholder bot message text with the real response
-    // Making sure to remove any lists or product IDs from that message
+    // Making sure to remove any lists or fund IDs from that message
     botMessageSpan.innerText = responseJson.message.replace(/\n+[-*\d][\S\s]*/g, "");
     botMessage.classList.remove("bot-message-loading");
 
-    // If there are any product IDs...
+    // If there are any fund IDs...
     if (extractedIds.length > 0) {
-      // Construct root products div
-      const botProductsDiv = document.createElement("div");
-      botProductsDiv.classList.add("bot-products");
+      // Construct root funds div
+      const botFundsDiv = document.createElement("div");
+      botFundsDiv.classList.add("bot-funds");
 
-      // For each product...
+      // For each fund...
       for (const id of extractedIds) {
-        // Retrieve product metadata from the Product Catalog
-        const productResponse = await fetch("{{ $.baseUrl }}/product-meta/" + id, {
+        // Retrieve fund metadata from the Fund Catalog
+        const fundResponse = await fetch("{{ $.baseUrl }}/fund-meta/" + id, {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
           },
         });
-        const product = await productResponse.json();
+        const fund = await fundResponse.json();
 
-        // Construct main product div
-        const botProductDiv = document.createElement("a");
-        botProductDiv.classList.add("bot-product");
-        botProductDiv.href = "{{ $.baseUrl }}/product/" + id;
+        // Construct main fund div
+        const botFundDiv = document.createElement("a");
+        botFundDiv.classList.add("bot-fund");
+        botFundDiv.href = "{{ $.baseUrl }}/fund/" + id;
 
-        // Construct product image
-        const botProductImg = document.createElement("img");
-        botProductImg.src = product["picture"];
-        botProductImg.classList.add("bot-product-img");
-        botProductImg.onerror = function() { this.style.display = 'none'; };
-        botProductDiv.appendChild(botProductImg);
+        // Construct fund image
+        const botFundImg = document.createElement("img");
+        botFundImg.src = fund["picture"];
+        botFundImg.classList.add("bot-fund-img");
+        botFundImg.onerror = function() { this.style.display = 'none'; };
+        botFundDiv.appendChild(botFundImg);
 
-        // Construct product description div
-        const botProductDescription = document.createElement("div");
-        botProductDescription.classList.add("bot-product-description");
-        let productDescription = product["description"];
-        if (productDescription.length > 350) { // Shorten descriptions that are too long
-          productDescription = productDescription.substring(0, 330) + '...';
+        // Construct fund description div
+        const botFundDescription = document.createElement("div");
+        botFundDescription.classList.add("bot-fund-description");
+        let fundDescription = fund["description"];
+        if (fundDescription.length > 350) { // Shorten descriptions that are too long
+          fundDescription = fundDescription.substring(0, 330) + '...';
         }
-        botProductDescription.innerHTML = "<b>" + product["name"] + "</b><br>" + productDescription;
-        botProductDiv.appendChild(botProductDescription);
+        botFundDescription.innerHTML = "<b>" + fund["name"] + "</b><br>" + fundDescription;
+        botFundDiv.appendChild(botFundDescription);
 
-        // Append main product div into the root products div
-        botProductsDiv.appendChild(botProductDiv);
+        // Append main fund div into the root funds div
+        botFundsDiv.appendChild(botFundDiv);
       }
-      // Render products
-      botMessages.appendChild(botProductsDiv)
+      // Render funds
+      botMessages.appendChild(botFundsDiv)
     }
 
     botMessages.scrollTo(0, botMessages.scrollHeight);
@@ -210,4 +182,5 @@
   main();
 </script>
 
+{{ template "footer" . }}
 {{ end }}

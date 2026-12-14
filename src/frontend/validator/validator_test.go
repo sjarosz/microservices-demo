@@ -19,127 +19,73 @@ import (
 	"testing"
 )
 
-func TestPlaceOrderPassesValidation(t *testing.T) {
-	tests := []struct {
-		name          string
-		email         string
-		streetAddress string
-		zipCode       int64
-		city          string
-		state         string
-		country       string
-		ccNumber      string
-		ccMonth       int64
-		ccYear        int64
-		ccCVV         int64
-	}{
-		{"valid", "test@example.com", "12345 example street", 10004, "New York", "New York", "United States", "5272940000751666", 4, 2024, 584},
+func validOrder() PlaceOrderPayload {
+	return PlaceOrderPayload{
+		Email:            "test@example.com",
+		StreetAddress:    "12345 example street",
+		ZipCode:          10004,
+		City:             "New York",
+		State:            "New York",
+		Country:          "United States",
+		AccountHolder:    "Alex Morgan",
+		RoutingNumber:    "110000000",
+		AccountNumber:    "000123456789",
+		AccountType:      "checking",
+		RiskAcknowledged: true,
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			payload := PlaceOrderPayload{
-				Email:         tt.email,
-				StreetAddress: tt.streetAddress,
-				ZipCode:       tt.zipCode,
-				City:          tt.city,
-				State:         tt.state,
-				Country:       tt.country,
-				CcNumber:      tt.ccNumber,
-				CcMonth:       tt.ccMonth,
-				CcYear:        tt.ccYear,
-				CcCVV:         tt.ccCVV,
-			}
-			if err := payload.Validate(); err != nil {
-				t.Errorf("want validation on %v, got %v", payload, err)
-			}
-		})
+}
+
+func TestPlaceOrderPassesValidation(t *testing.T) {
+	payload := validOrder()
+	if err := payload.Validate(); err != nil {
+		t.Errorf("want validation on %v, got %v", payload, err)
 	}
 }
 
 func TestPlaceOrderFailsValidation(t *testing.T) {
 	tests := []struct {
-		name          string
-		email         string
-		streetAddress string
-		zipCode       int64
-		city          string
-		state         string
-		country       string
-		ccNumber      string
-		ccMonth       int64
-		ccYear        int64
-		ccCVV         int64
+		name   string
+		change func(*PlaceOrderPayload)
 	}{
-		{"invalid email", "test@example", "12345 example street", 10004, "New York", "New York", "United States", "5272940000751666", 4, 2024, 584},
-		{"invalid address (too long)", "test@example.com", strings.Repeat("12345 example street", 513), 10004, "New York", "New York", "United States", "5272940000751666", 4, 2024, 584},
-		{"invalid zip code", "test@example.com", "12345 example street", 0, "New York", "New York", "United States", "5272940000751666", 4, 2024, 584},
-		{"invalid city", "test@example.com", "12345 example street", 10004, "", "New York", "United States", "5272940000751666", 4, 2024, 584},
-		{"invalid state", "test@example.com", "12345 example street", 10004, "New York", "", "United States", "5272940000751666", 4, 2024, 584},
-		{"invalid country", "test@example.com", "12345 example street", 10004, "New York", "New York", "", "5272940000751666", 4, 2024, 584},
-		{"invalid ccNumber", "test@example.com", "12345 example street", 10004, "New York", "New York", "United States", "5272940000", 4, 2024, 584},
-		{"invalid ccMonth (month < 1)", "test@example.com", "12345 example street", 10004, "New York", "New York", "United States", "5272940000751666", 0, 2024, 584},
-		{"invalid ccMonth (month > 12)", "test@example.com", "12345 example street", 10004, "New York", "New York", "United States", "5272940000751666", 13, 2024, 584},
-		{"invalid ccYear (not provided)", "test@example.com", "12345 example street", 10004, "New York", "New York", "United States", "5272940000751666", 12, 0, 584},
-		{"invalid ccCVV (not provided)", "test@example.com", "12345 example street", 10004, "New York", "New York", "United States", "5272940000751666", 12, 2024, 0},
+		{"invalid email", func(p *PlaceOrderPayload) { p.Email = "test@example" }},
+		{"invalid address (too long)", func(p *PlaceOrderPayload) { p.StreetAddress = strings.Repeat("x", 513) }},
+		{"invalid zip code", func(p *PlaceOrderPayload) { p.ZipCode = 0 }},
+		{"invalid city", func(p *PlaceOrderPayload) { p.City = "" }},
+		{"invalid state", func(p *PlaceOrderPayload) { p.State = "" }},
+		{"invalid country", func(p *PlaceOrderPayload) { p.Country = "" }},
+		{"no account holder", func(p *PlaceOrderPayload) { p.AccountHolder = "" }},
+		{"routing number too short", func(p *PlaceOrderPayload) { p.RoutingNumber = "11000000" }},
+		{"routing number with letters", func(p *PlaceOrderPayload) { p.RoutingNumber = "11000000A" }},
+		{"account number too short", func(p *PlaceOrderPayload) { p.AccountNumber = "123" }},
+		{"account number too long", func(p *PlaceOrderPayload) { p.AccountNumber = strings.Repeat("1", 18) }},
+		{"unknown account type", func(p *PlaceOrderPayload) { p.AccountType = "credit" }},
+		{"risk not acknowledged", func(p *PlaceOrderPayload) { p.RiskAcknowledged = false }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			payload := PlaceOrderPayload{
-				Email:         tt.email,
-				StreetAddress: tt.streetAddress,
-				ZipCode:       tt.zipCode,
-				City:          tt.city,
-				State:         tt.state,
-				Country:       tt.country,
-				CcNumber:      tt.ccNumber,
-				CcMonth:       tt.ccMonth,
-				CcYear:        tt.ccYear,
-				CcCVV:         tt.ccCVV,
-			}
+			payload := validOrder()
+			tt.change(&payload)
 			if err := payload.Validate(); err == nil {
-				t.Errorf("want validation on %v, got %v", payload, err)
+				t.Errorf("want a validation error on %v", payload)
 			}
 		})
 	}
 }
 
-func TestAddToCartPassesValidation(t *testing.T) {
-	tests := []struct {
-		name      string
-		quantity  uint64
-		productID string
-	}{
-		{"valid min quantity and product id", 1, "OLJCESPC7Z"},
-		{"valid max quantity and product id", 10, "OLJCESPC7Z"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			payload := AddToCartPayload{Quantity: tt.quantity, ProductID: tt.productID}
-			if err := payload.Validate(); err != nil {
-				t.Errorf("want validation on %v, got %v", payload, err)
-			}
-		})
+func TestAddToProposalPassesValidation(t *testing.T) {
+	for _, shares := range []uint64{1, 10000} {
+		payload := AddToProposalPayload{Shares: shares, FundID: "CIGEQ"}
+		if err := payload.Validate(); err != nil {
+			t.Errorf("want validation on %v, got %v", payload, err)
+		}
 	}
 }
 
-func TestAddToCartFailsValidation(t *testing.T) {
-	tests := []struct {
-		name      string
-		quantity  uint64
-		productID string
-	}{
-		{"invalid min quantity", 0, "OLJCESPC7Z"},
-		{"invalid max quantity", 11, "OLJCESPC7Z"},
-		{"invalid product id", 1, ""},
-		{"invalid quantity and product id", 0, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			payload := AddToCartPayload{Quantity: tt.quantity, ProductID: tt.productID}
-			if err := payload.Validate(); err == nil {
-				t.Errorf("want validation on %v, got %v", payload, err)
-			}
-		})
+func TestAddToProposalFailsValidation(t *testing.T) {
+	for _, payload := range []AddToProposalPayload{{0, "CIGEQ"}, {10001, "CIGEQ"}, {1, ""}, {0, ""}} {
+		if err := payload.Validate(); err == nil {
+			t.Errorf("want a validation error on %v", payload)
+		}
 	}
 }
 

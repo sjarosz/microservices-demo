@@ -15,66 +15,20 @@
 -->
 
 {{ define "order" }}
-
-    {{ template "header" . }}
-
-    <div {{ with $.platform_css }} class="{{.}}" {{ end }}>
-        <span class="platform-flag">
-            {{$.platform_name}}
-        </span>
-    </div>
-
-    <main role="main" class="order">
-
-        <section class="container order-complete-section">
-            <div class="row">
-                <div class="col-12 text-center">
-                    <h3>
-                        Your order is complete!
-                    </h3>
-                </div>
-                <div class="col-12 text-center">
-                    <p>We've sent you a confirmation email.</p>
-                </div>
-            </div>
-            <div class="row border-bottom-solid padding-y-24">
-                <div class="col-6 pl-md-0">
-                    Confirmation #
-                </div>
-                <div class="col-6 pr-md-0 text-right">
-                    {{.order.OrderId}}
-                </div>
-            </div>
-            <div class="row border-bottom-solid padding-y-24">
-                <div class="col-6 pl-md-0">
-                    Tracking #
-                </div>
-                <div class="col-6 pr-md-0 text-right">
-                    {{.order.ShippingTrackingId}}
-                </div>
-            </div>
-            <div class="row padding-y-24">
-                <div class="col-6 pl-md-0">
-                    Total Paid
-                </div>
-                <div class="col-6 pr-md-0 text-right">
-                    {{renderMoney .total_paid}}
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-12 text-center">
-                    <a class="cymbal-button-primary" href="{{ $.baseUrl }}/" role="button">
-                        Continue Shopping
-                    </a>
-                </div>
-            </div>
-        </section>
-
-        {{ if $.recommendations }}
-            {{ template "recommendations" $ }}
-        {{ end }}
-
-    </main>
-
-    {{ template "footer" . }}
-    {{ end }}
+{{ template "header" . }}
+<main>
+    <section class="wrap confirmation">
+        <h1>Your investment is on its way</h1>
+        <p class="lead">We've emailed you a confirmation. Your shares settle on {{ renderDate .order.SettlementDate }}.</p>
+        <dl class="totals">
+            <div><dt>Order number</dt><dd>{{ .order.OrderId }}</dd></div>
+            <div><dt>Settlement reference</dt><dd>{{ .order.SettlementReference }}</dd></div>
+            <div><dt>Dealing fee</dt><dd>{{ renderMoney .order.DealingFee }}</dd></div>
+            <div class="total"><dt>Total funded</dt><dd>{{ renderMoney .total_paid }}</dd></div>
+        </dl>
+        <a class="button" href="{{ $.baseUrl }}/">Back to funds</a>
+    </section>
+    {{ if $.recommendations }}{{ template "recommendations" $ }}{{ end }}
+</main>
+{{ template "footer" . }}
+{{ end }}

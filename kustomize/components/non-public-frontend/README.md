@@ -1,11 +1,11 @@
-# Remove the public exposure of Online Boutique's frontend
+# Remove the public exposure of Cymbal Investments's frontend
 
-By default, when you deploy Online Boutique, a `Service` (named `frontend-external`) of type `LoadBalancer` is deployed with a publicly accessible IP address.
+By default, when you deploy Cymbal Investments, a `Service` (named `frontend-external`) of type `LoadBalancer` is deployed with a publicly accessible IP address.
 But you may not want to expose this sample app publicly.
 
-## Deploy Online Boutique without the default public endpoint
+## Deploy Cymbal Investments without the default public endpoint
 
-To automate the deployment of Online Boutique without the default public endpoint you can leverage the following variation with [Kustomize](../..).
+To automate the deployment of Cymbal Investments without the default public endpoint you can leverage the following variation with [Kustomize](../..).
 
 From the `kustomize/` folder at the root level of this repository, execute this command:
 

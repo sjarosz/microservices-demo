@@ -1,6 +1,6 @@
-# Releasing Online Boutique
+# Releasing Cymbal Investments
 
-This document walks through the process of creating a new release of Online Boutique.
+This document walks through the process of creating a new release of Cymbal Investments.
 
 ## Prerequisites for tagging a release
 

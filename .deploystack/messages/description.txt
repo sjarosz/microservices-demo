@@ -1,4 +1,4 @@
-Online Boutique is a cloud-first microservices demo application. Online Boutique
+Cymbal Investments is a cloud-first microservices demo application. Cymbal Investments
 consists of an 11-tier microservices application. The application is a web-based
-e-commerce app where users can browse items, add them to the cart, and purchase
+investment app where clients can browse funds, add them to a proposal, and invest in
 them.

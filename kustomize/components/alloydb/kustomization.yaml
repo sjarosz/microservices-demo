@@ -15,14 +15,14 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
-# cartservice - replace REDIS_ADDR by ALLOYDB_PRIMARY_IP for the cartservice Deployment
+# proposalservice - replace REDIS_ADDR by ALLOYDB_PRIMARY_IP for the proposalservice Deployment
 # Potentially later we'll factor in splitting traffic to primary/read pool, but for now
 # we'll just manage the primary instance
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: cartservice
+      name: proposalservice
     spec:
       template:
         spec:
@@ -34,27 +34,27 @@ patches:
               - name: ALLOYDB_PRIMARY_IP
                 value: ALLOYDB_PRIMARY_IP_VAL
               - name: ALLOYDB_DATABASE_NAME
-                value: ALLOYDB_CARTS_DATABASE_NAME_VAL
+                value: ALLOYDB_PROPOSALS_DATABASE_NAME_VAL
               - name: ALLOYDB_TABLE_NAME
-                value: ALLOYDB_CARTS_TABLE_NAME_VAL
+                value: ALLOYDB_PROPOSALS_TABLE_NAME_VAL
               - name: ALLOYDB_SECRET_NAME
                 value: ALLOYDB_SECRET_NAME_VAL
               - name: PROJECT_ID
                 value: PROJECT_ID_VAL
-# cartservice - add the GSA annotation for the cartservice KSA
+# proposalservice - add the GSA annotation for the proposalservice KSA
 - patch: |-
     apiVersion: v1
     kind: ServiceAccount
     metadata:
-      name: cartservice
+      name: proposalservice
       annotations:
         iam.gke.io/gcp-service-account: ALLOYDB_USER_GSA_ID
-# productcatalogservice - replace ALLOYDB environments
+# fundcatalogservice - replace ALLOYDB environments
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: productcatalogservice
+      name: fundcatalogservice
     spec:
       template:
         spec:
@@ -75,25 +75,25 @@ patches:
                 value: PROJECT_ID_VAL
               - name: REGION
                 value: REGION_VAL
-# productcatalogservice - add the GSA annotation for the productcatalogservice KSA
+# fundcatalogservice - add the GSA annotation for the fundcatalogservice KSA
 - patch: |-
     apiVersion: v1
     kind: ServiceAccount
     metadata:
-      name: productcatalogservice
+      name: fundcatalogservice
       annotations:
         iam.gke.io/gcp-service-account: ALLOYDB_USER_GSA_ID
-# redis - remove the redis-cart Deployment
+# redis - remove the redis-proposal Deployment
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: redis-cart
+      name: redis-proposal
     $patch: delete
-# redis - remove the redis-cart Service
+# redis - remove the redis-proposal Service
 - patch: |-
     apiVersion: v1
     kind: Service
     metadata:
-      name: redis-cart
+      name: redis-proposal
     $patch: delete

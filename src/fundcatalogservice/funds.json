@@ -1,0 +1,493 @@
+{
+    "funds": [
+        {
+            "id": "CIGEQ",
+            "ticker": "CI-GEQ",
+            "name": "Global Equity Fund",
+            "assetClass": "Equity",
+            "region": "Global",
+            "riskLevel": 5,
+            "expenseRatioBps": 62,
+            "horizonYears": 7,
+            "objective": "Long-term capital growth from leading companies around the world.",
+            "description": "A diversified portfolio of established companies across developed and emerging markets, chosen by our research teams in New York, London and Singapore. Designed as a core holding for clients investing for seven years or more.",
+            "picture": "/static/img/funds/cigeq.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 84,
+                "nanos": 370000000
+            },
+            "categories": [
+                "equity",
+                "global"
+            ],
+            "allocation": [
+                {
+                    "name": "US equities",
+                    "percent": 58
+                },
+                {
+                    "name": "Europe",
+                    "percent": 19
+                },
+                {
+                    "name": "Asia Pacific",
+                    "percent": 15
+                },
+                {
+                    "name": "Emerging markets",
+                    "percent": 8
+                }
+            ]
+        },
+        {
+            "id": "CIUSL",
+            "ticker": "CI-USL",
+            "name": "US Large Cap Index Fund",
+            "assetClass": "Equity",
+            "region": "United States",
+            "riskLevel": 5,
+            "expenseRatioBps": 4,
+            "horizonYears": 7,
+            "objective": "Match the return of large US companies at low cost.",
+            "description": "Tracks a broad index of about 500 of the largest US companies. A simple, low-cost way to own the US market.",
+            "picture": "/static/img/funds/ciusl.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 212,
+                "nanos": 840000000
+            },
+            "categories": [
+                "equity",
+                "us",
+                "index"
+            ],
+            "allocation": [
+                {
+                    "name": "Technology",
+                    "percent": 31
+                },
+                {
+                    "name": "Health care",
+                    "percent": 13
+                },
+                {
+                    "name": "Financials",
+                    "percent": 13
+                },
+                {
+                    "name": "Consumer",
+                    "percent": 20
+                },
+                {
+                    "name": "Other sectors",
+                    "percent": 23
+                }
+            ]
+        },
+        {
+            "id": "CIEMG",
+            "ticker": "CI-EMG",
+            "name": "Emerging Markets Equity Fund",
+            "assetClass": "Equity",
+            "region": "Emerging markets",
+            "riskLevel": 6,
+            "expenseRatioBps": 88,
+            "horizonYears": 10,
+            "objective": "Higher long-term growth from developing economies.",
+            "description": "Invests in companies that benefit from rising incomes and new infrastructure in Asia, Latin America, the Middle East and Africa. Values can move sharply, so it suits patient investors.",
+            "picture": "/static/img/funds/ciemg.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 46,
+                "nanos": 120000000
+            },
+            "categories": [
+                "equity",
+                "emerging"
+            ],
+            "allocation": [
+                {
+                    "name": "China",
+                    "percent": 27
+                },
+                {
+                    "name": "India",
+                    "percent": 22
+                },
+                {
+                    "name": "Taiwan",
+                    "percent": 16
+                },
+                {
+                    "name": "Brazil",
+                    "percent": 9
+                },
+                {
+                    "name": "Other markets",
+                    "percent": 26
+                }
+            ]
+        },
+        {
+            "id": "CIDIV",
+            "ticker": "CI-DIV",
+            "name": "Global Dividend Income Fund",
+            "assetClass": "Equity",
+            "region": "Global",
+            "riskLevel": 4,
+            "expenseRatioBps": 55,
+            "horizonYears": 5,
+            "objective": "Steady income that can grow over time.",
+            "description": "Holds companies with strong balance sheets and a record of raising their dividends. Income is paid quarterly or reinvested.",
+            "picture": "/static/img/funds/cidiv.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 38,
+                "nanos": 650000000
+            },
+            "categories": [
+                "equity",
+                "income"
+            ],
+            "allocation": [
+                {
+                    "name": "Consumer staples",
+                    "percent": 24
+                },
+                {
+                    "name": "Health care",
+                    "percent": 21
+                },
+                {
+                    "name": "Utilities",
+                    "percent": 17
+                },
+                {
+                    "name": "Financials",
+                    "percent": 20
+                },
+                {
+                    "name": "Industrials",
+                    "percent": 18
+                }
+            ]
+        },
+        {
+            "id": "CIGBL",
+            "ticker": "CI-GBL",
+            "name": "Global Bond Fund",
+            "assetClass": "Fixed income",
+            "region": "Global",
+            "riskLevel": 3,
+            "expenseRatioBps": 38,
+            "horizonYears": 4,
+            "objective": "Income and stability from high-quality bonds.",
+            "description": "Invests in government and investment-grade corporate bonds from more than 30 countries, hedged to US dollars. Often used to balance shares in a portfolio.",
+            "picture": "/static/img/funds/cigbl.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 27,
+                "nanos": 480000000
+            },
+            "categories": [
+                "fixed-income",
+                "global"
+            ],
+            "allocation": [
+                {
+                    "name": "Government bonds",
+                    "percent": 52
+                },
+                {
+                    "name": "Corporate bonds",
+                    "percent": 34
+                },
+                {
+                    "name": "Mortgage-backed",
+                    "percent": 10
+                },
+                {
+                    "name": "Cash",
+                    "percent": 4
+                }
+            ]
+        },
+        {
+            "id": "CIUST",
+            "ticker": "CI-UST",
+            "name": "US Short-Term Treasury Fund",
+            "assetClass": "Fixed income",
+            "region": "United States",
+            "riskLevel": 2,
+            "expenseRatioBps": 9,
+            "horizonYears": 2,
+            "objective": "Preserve capital with short-dated US government bonds.",
+            "description": "Holds US Treasury securities that mature within three years. Suited to money you may need soon, or to lower the risk of a wider portfolio.",
+            "picture": "/static/img/funds/ciust.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 24,
+                "nanos": 990000000
+            },
+            "categories": [
+                "fixed-income",
+                "us"
+            ],
+            "allocation": [
+                {
+                    "name": "Treasury notes",
+                    "percent": 78
+                },
+                {
+                    "name": "Treasury bills",
+                    "percent": 20
+                },
+                {
+                    "name": "Cash",
+                    "percent": 2
+                }
+            ]
+        },
+        {
+            "id": "CIBAL",
+            "ticker": "CI-BAL",
+            "name": "Balanced Growth Portfolio",
+            "assetClass": "Multi-asset",
+            "region": "Global",
+            "riskLevel": 4,
+            "expenseRatioBps": 48,
+            "horizonYears": 5,
+            "objective": "Growth with a smoother ride, in a single fund.",
+            "description": "A ready-made mix of about 60 percent shares and 40 percent bonds. Our portfolio managers rebalance it so you don't have to.",
+            "picture": "/static/img/funds/cibal.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 61,
+                "nanos": 250000000
+            },
+            "categories": [
+                "multi-asset",
+                "global"
+            ],
+            "allocation": [
+                {
+                    "name": "Global equities",
+                    "percent": 60
+                },
+                {
+                    "name": "Global bonds",
+                    "percent": 35
+                },
+                {
+                    "name": "Real assets",
+                    "percent": 3
+                },
+                {
+                    "name": "Cash",
+                    "percent": 2
+                }
+            ]
+        },
+        {
+            "id": "CIT45",
+            "ticker": "CI-T45",
+            "name": "Target Retirement 2045 Fund",
+            "assetClass": "Multi-asset",
+            "region": "Global",
+            "riskLevel": 5,
+            "expenseRatioBps": 35,
+            "horizonYears": 15,
+            "objective": "A retirement plan that adjusts as you get closer to 2045.",
+            "description": "Starts with more in shares for growth and moves gradually towards bonds as 2045 approaches. Designed for clients who expect to retire between 2043 and 2047.",
+            "picture": "/static/img/funds/cit45.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 33,
+                "nanos": 710000000
+            },
+            "categories": [
+                "multi-asset",
+                "retirement"
+            ],
+            "allocation": [
+                {
+                    "name": "US equities",
+                    "percent": 52
+                },
+                {
+                    "name": "International equities",
+                    "percent": 32
+                },
+                {
+                    "name": "Bonds",
+                    "percent": 14
+                },
+                {
+                    "name": "Cash",
+                    "percent": 2
+                }
+            ]
+        },
+        {
+            "id": "CIINF",
+            "ticker": "CI-INF",
+            "name": "Global Infrastructure Fund",
+            "assetClass": "Real assets",
+            "region": "Global",
+            "riskLevel": 4,
+            "expenseRatioBps": 79,
+            "horizonYears": 7,
+            "objective": "Long-term income linked to essential services.",
+            "description": "Owns listed companies that run airports, power networks, toll roads and data centres. Their revenue often rises with inflation.",
+            "picture": "/static/img/funds/ciinf.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 52,
+                "nanos": 60000000
+            },
+            "categories": [
+                "real-assets",
+                "income"
+            ],
+            "allocation": [
+                {
+                    "name": "Utilities",
+                    "percent": 41
+                },
+                {
+                    "name": "Transport",
+                    "percent": 30
+                },
+                {
+                    "name": "Digital infrastructure",
+                    "percent": 17
+                },
+                {
+                    "name": "Energy networks",
+                    "percent": 12
+                }
+            ]
+        },
+        {
+            "id": "CIREA",
+            "ticker": "CI-REA",
+            "name": "Global Real Estate Fund",
+            "assetClass": "Real assets",
+            "region": "Global",
+            "riskLevel": 5,
+            "expenseRatioBps": 74,
+            "horizonYears": 7,
+            "objective": "Rental income and growth from property worldwide.",
+            "description": "Invests in listed property companies and trusts that own logistics centres, apartments, health care buildings and offices.",
+            "picture": "/static/img/funds/cirea.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 29,
+                "nanos": 330000000
+            },
+            "categories": [
+                "real-assets",
+                "income"
+            ],
+            "allocation": [
+                {
+                    "name": "Logistics",
+                    "percent": 29
+                },
+                {
+                    "name": "Residential",
+                    "percent": 26
+                },
+                {
+                    "name": "Health care",
+                    "percent": 16
+                },
+                {
+                    "name": "Retail",
+                    "percent": 15
+                },
+                {
+                    "name": "Offices",
+                    "percent": 14
+                }
+            ]
+        },
+        {
+            "id": "CICLM",
+            "ticker": "CI-CLM",
+            "name": "Climate Transition Fund",
+            "assetClass": "Equity",
+            "region": "Global",
+            "riskLevel": 6,
+            "expenseRatioBps": 69,
+            "horizonYears": 10,
+            "objective": "Growth from companies cutting the world's emissions.",
+            "description": "Backs businesses in clean power, electrification, efficient buildings and low-carbon materials, alongside companies with credible plans to reduce their own emissions.",
+            "picture": "/static/img/funds/ciclm.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 41,
+                "nanos": 880000000
+            },
+            "categories": [
+                "equity",
+                "sustainable"
+            ],
+            "allocation": [
+                {
+                    "name": "Clean power",
+                    "percent": 33
+                },
+                {
+                    "name": "Electrification",
+                    "percent": 28
+                },
+                {
+                    "name": "Efficient buildings",
+                    "percent": 21
+                },
+                {
+                    "name": "Materials",
+                    "percent": 18
+                }
+            ]
+        },
+        {
+            "id": "CIMMF",
+            "ticker": "CI-MMF",
+            "name": "US Dollar Money Market Fund",
+            "assetClass": "Cash",
+            "region": "United States",
+            "riskLevel": 1,
+            "expenseRatioBps": 18,
+            "horizonYears": 1,
+            "objective": "Keep cash accessible while it earns interest.",
+            "description": "Invests in very short-term, high-quality debt and aims to keep a steady value of one US dollar a share. A place to hold cash between investments.",
+            "picture": "/static/img/funds/cimmf.svg",
+            "navUsd": {
+                "currencyCode": "USD",
+                "units": 1,
+                "nanos": 0
+            },
+            "categories": [
+                "cash",
+                "us"
+            ],
+            "allocation": [
+                {
+                    "name": "Treasury bills",
+                    "percent": 55
+                },
+                {
+                    "name": "Repurchase agreements",
+                    "percent": 33
+                },
+                {
+                    "name": "Commercial paper",
+                    "percent": 12
+                }
+            ]
+        }
+    ]
+}

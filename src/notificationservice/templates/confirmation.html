@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!--
+ Copyright 2020 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+
+<html>
+  <head>
+    <title>Your investment confirmation</title>
+  </head>
+  <body style="font-family: Arial, sans-serif; color: #24343d;">
+    {% macro money(m) %}{{ m.currency_code }} {{ "{:,}".format(m.units) }}.{{ "%02d" | format(m.nanos // 10000000) }}{% endmacro %}
+    <h2>Your investment confirmation</h2>
+    <p>Thank you for investing with us. Your shares settle on {{ order.settlement_date }}.</p>
+    <p>Order number: {{ order.order_id }}<br>
+       Settlement reference: {{ order.settlement_reference }}<br>
+       Dealing fee: {{ money(order.dealing_fee) }}</p>
+    <p>{{ order.client_address.street_address }}, {{ order.client_address.city }}, {{ order.client_address.state }} {{ order.client_address.zip_code }}, {{ order.client_address.country }}</p>
+    <table style="width:100%; text-align: left;">
+        <tr>
+          <th>Fund</th>
+          <th>Shares</th>
+          <th>Share price (NAV)</th>
+        </tr>
+        {% for line in order.items %}
+        <tr>
+          <td>{{ line.item.fund_id }}</td>
+          <td>{{ line.item.shares }}</td>
+          <td>{{ money(line.nav) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <p><small>Investments can fall as well as rise, and you may get back less than you invest.</small></p>
+  </body>
+</html>

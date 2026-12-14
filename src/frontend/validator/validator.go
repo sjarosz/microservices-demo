@@ -34,9 +34,9 @@ type Payload interface {
 	Validate() error
 }
 
-type AddToCartPayload struct {
-	Quantity  uint64 `validate:"required,gte=1,lte=10"`
-	ProductID string `validate:"required"`
+type AddToProposalPayload struct {
+	Shares uint64 `validate:"required,gte=1,lte=10000"`
+	FundID string `validate:"required"`
 }
 
 type PlaceOrderPayload struct {
@@ -46,10 +46,12 @@ type PlaceOrderPayload struct {
 	City          string `validate:"required,max=128"`
 	State         string `validate:"required,max=128"`
 	Country       string `validate:"required,max=128"`
-	CcNumber      string `validate:"required,credit_card"`
-	CcMonth       int64  `validate:"required,gte=1,lte=12"`
-	CcYear        int64  `validate:"required"`
-	CcCVV         int64  `validate:"required"`
+	AccountHolder string `validate:"required,max=128"`
+	RoutingNumber string `validate:"required,number,len=9"`
+	AccountNumber string `validate:"required,number,min=4,max=17"`
+	AccountType   string `validate:"required,oneof=checking savings"`
+	// The client must confirm that investments can lose value.
+	RiskAcknowledged bool `validate:"required"`
 }
 
 type SetCurrencyPayload struct {
@@ -57,7 +59,7 @@ type SetCurrencyPayload struct {
 }
 
 // Implementations of the 'Payload' interface.
-func (ad *AddToCartPayload) Validate() error {
+func (ad *AddToProposalPayload) Validate() error {
 	return validate.Struct(ad)
 }
 

@@ -42,34 +42,34 @@ func (fe *frontendServer) getCurrencies(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-func (fe *frontendServer) getProducts(ctx context.Context) ([]*pb.Product, error) {
-	resp, err := pb.NewProductCatalogServiceClient(fe.productCatalogSvcConn).
-		ListProducts(ctx, &pb.Empty{})
-	return resp.GetProducts(), err
+func (fe *frontendServer) getFunds(ctx context.Context) ([]*pb.Fund, error) {
+	resp, err := pb.NewFundCatalogServiceClient(fe.fundCatalogSvcConn).
+		ListFunds(ctx, &pb.Empty{})
+	return resp.GetFunds(), err
 }
 
-func (fe *frontendServer) getProduct(ctx context.Context, id string) (*pb.Product, error) {
-	resp, err := pb.NewProductCatalogServiceClient(fe.productCatalogSvcConn).
-		GetProduct(ctx, &pb.GetProductRequest{Id: id})
+func (fe *frontendServer) getFund(ctx context.Context, id string) (*pb.Fund, error) {
+	resp, err := pb.NewFundCatalogServiceClient(fe.fundCatalogSvcConn).
+		GetFund(ctx, &pb.GetFundRequest{Id: id})
 	return resp, err
 }
 
-func (fe *frontendServer) getCart(ctx context.Context, userID string) ([]*pb.CartItem, error) {
-	resp, err := pb.NewCartServiceClient(fe.cartSvcConn).GetCart(ctx, &pb.GetCartRequest{UserId: userID})
+func (fe *frontendServer) getProposal(ctx context.Context, userID string) ([]*pb.ProposalItem, error) {
+	resp, err := pb.NewProposalServiceClient(fe.proposalSvcConn).GetProposal(ctx, &pb.GetProposalRequest{UserId: userID})
 	return resp.GetItems(), err
 }
 
-func (fe *frontendServer) emptyCart(ctx context.Context, userID string) error {
-	_, err := pb.NewCartServiceClient(fe.cartSvcConn).EmptyCart(ctx, &pb.EmptyCartRequest{UserId: userID})
+func (fe *frontendServer) emptyProposal(ctx context.Context, userID string) error {
+	_, err := pb.NewProposalServiceClient(fe.proposalSvcConn).EmptyProposal(ctx, &pb.EmptyProposalRequest{UserId: userID})
 	return err
 }
 
-func (fe *frontendServer) insertCart(ctx context.Context, userID, productID string, quantity int32) error {
-	_, err := pb.NewCartServiceClient(fe.cartSvcConn).AddItem(ctx, &pb.AddItemRequest{
+func (fe *frontendServer) insertProposal(ctx context.Context, userID, fundID string, shares int32) error {
+	_, err := pb.NewProposalServiceClient(fe.proposalSvcConn).AddItem(ctx, &pb.AddItemRequest{
 		UserId: userID,
-		Item: &pb.CartItem{
-			ProductId: productID,
-			Quantity:  quantity},
+		Item: &pb.ProposalItem{
+			FundId: fundID,
+			Shares: shares},
 	})
 	return err
 }
@@ -84,29 +84,27 @@ func (fe *frontendServer) convertCurrency(ctx context.Context, money *pb.Money, 
 			ToCode: currency})
 }
 
-func (fe *frontendServer) getShippingQuote(ctx context.Context, items []*pb.CartItem, currency string) (*pb.Money, error) {
-	quote, err := pb.NewShippingServiceClient(fe.shippingSvcConn).GetQuote(ctx,
-		&pb.GetQuoteRequest{
-			Address: nil,
-			Items:   items})
+func (fe *frontendServer) getDealingFee(ctx context.Context, items []*pb.ProposalItem, currency string) (*pb.Money, error) {
+	quote, err := pb.NewSettlementServiceClient(fe.settlementSvcConn).GetFeeQuote(ctx,
+		&pb.GetFeeQuoteRequest{Items: items})
 	if err != nil {
 		return nil, err
 	}
 	localized, err := fe.convertCurrency(ctx, quote.GetCostUsd(), currency)
-	return localized, errors.Wrap(err, "failed to convert currency for shipping cost")
+	return localized, errors.Wrap(err, "failed to convert currency for the dealing fee")
 }
 
-func (fe *frontendServer) getRecommendations(ctx context.Context, userID string, productIDs []string) ([]*pb.Product, error) {
+func (fe *frontendServer) getRecommendations(ctx context.Context, userID string, fundIDs []string) ([]*pb.Fund, error) {
 	resp, err := pb.NewRecommendationServiceClient(fe.recommendationSvcConn).ListRecommendations(ctx,
-		&pb.ListRecommendationsRequest{UserId: userID, ProductIds: productIDs})
+		&pb.ListRecommendationsRequest{UserId: userID, FundIds: fundIDs})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*pb.Product, len(resp.GetProductIds()))
-	for i, v := range resp.GetProductIds() {
-		p, err := fe.getProduct(ctx, v)
+	out := make([]*pb.Fund, len(resp.GetFundIds()))
+	for i, v := range resp.GetFundIds() {
+		p, err := fe.getFund(ctx, v)
 		if err != nil {
-			return nil, errors.Wrapf(err, "failed to get recommended product info (#%s)", v)
+			return nil, errors.Wrapf(err, "failed to get recommended fund info (#%s)", v)
 		}
 		out[i] = p
 	}
@@ -116,12 +114,12 @@ func (fe *frontendServer) getRecommendations(ctx context.Context, userID string,
 	return out, err
 }
 
-func (fe *frontendServer) getAd(ctx context.Context, ctxKeys []string) ([]*pb.Ad, error) {
+func (fe *frontendServer) getInsights(ctx context.Context, ctxKeys []string) ([]*pb.Insight, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Millisecond*100)
 	defer cancel()
 
-	resp, err := pb.NewAdServiceClient(fe.adSvcConn).GetAds(ctx, &pb.AdRequest{
+	resp, err := pb.NewInsightServiceClient(fe.insightSvcConn).GetInsights(ctx, &pb.InsightRequest{
 		ContextKeys: ctxKeys,
 	})
-	return resp.GetAds(), errors.Wrap(err, "failed to get ads")
+	return resp.GetInsights(), errors.Wrap(err, "failed to get insights")
 }

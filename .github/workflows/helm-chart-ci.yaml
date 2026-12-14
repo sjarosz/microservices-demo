@@ -47,7 +47,7 @@ jobs:
           SPANNER_CONNECTION_STRING=projects/PROJECT_ID/instances/SPANNER_INSTANCE_NAME/databases/SPANNER_DATABASE_NAME
           helm template . \
             --set nativeGrpcHealthCheck=true \
-            -n onlineboutique \
+            -n cymbalinvestments \
             > helm-template.yaml
           cat helm-template.yaml
           kustomize build .
@@ -58,13 +58,13 @@ jobs:
           SPANNER_CONNECTION_STRING=projects/PROJECT_ID/instances/SPANNER_INSTANCE_NAME/databases/SPANNER_DATABASE_NAME
           SPANNER_DB_USER_GSA_ID=spanner-db-user@my-project.iam.gserviceaccount.com
           helm template . \
-            --set cartDatabase.inClusterRedis.create=false \
-            --set cartDatabase.type=spanner \
-            --set cartDatabase.connectionString=${SPANNER_CONNECTION_STRING} \
+            --set proposalDatabase.inClusterRedis.create=false \
+            --set proposalDatabase.type=spanner \
+            --set proposalDatabase.connectionString=${SPANNER_CONNECTION_STRING} \
             --set serviceAccounts.create=true \
-            --set serviceAccounts.annotationsOnlyForCartservice=true \
+            --set serviceAccounts.annotationsOnlyForProposalservice=true \
             --set "serviceAccounts.annotations.iam\.gke\.io/gcp-service-account=${SPANNER_DB_USER_GSA_ID}" \
-            -n onlineboutique \
+            -n cymbalinvestments \
             > helm-template.yaml
           cat helm-template.yaml
           kustomize build .
@@ -83,7 +83,7 @@ jobs:
             --set frontend.virtualService.gateway.namespace=asm-ingress \
             --set frontend.virtualService.gateway.labelKey=asm \
             --set frontend.virtualService.gateway.labelValue=ingressgateway \
-            -n onlineboutique \
+            -n cymbalinvestments \
             > helm-template.yaml
           cat helm-template.yaml
           kustomize build .
@@ -95,13 +95,13 @@ jobs:
           REDIS_PORT=7378
           REDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls
           helm template . \
-            --set cartDatabase.inClusterRedis.create=false \
-            --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \
-            --set cartDatabase.externalRedisTlsOrigination.enable=true \
-            --set cartDatabase.externalRedisTlsOrigination.certificate="${REDIS_CERT}" \
-            --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \
-            --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \
-            -n onlineboutique \
+            --set proposalDatabase.inClusterRedis.create=false \
+            --set proposalDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \
+            --set proposalDatabase.externalRedisTlsOrigination.enable=true \
+            --set proposalDatabase.externalRedisTlsOrigination.certificate="${REDIS_CERT}" \
+            --set proposalDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \
+            --set proposalDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \
+            -n cymbalinvestments \
             > helm-template.yaml
           cat helm-template.yaml
           kustomize build .

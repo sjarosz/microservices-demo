@@ -1,0 +1,66 @@
+<!--
+ Copyright 2020 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+
+{{ define "fund" }}
+{{ template "header" . }}
+<main>
+    <div class="wrap fund-page">
+        <div>
+            <p class="meta">{{ $.fund.Item.AssetClass }}, {{ $.fund.Item.Region }}</p>
+            <h1>{{ $.fund.Item.Name }}</h1>
+            <p class="lead">{{ $.fund.Item.Objective }}</p>
+            <p>{{ $.fund.Item.Description }}</p>
+
+            <h2>What it holds</h2>
+            <table class="allocation">
+                <tbody>
+                    {{ range $.fund.Item.Allocation }}
+                    <tr>
+                        <th scope="row">{{ .Name }}</th>
+                        <td class="bar"><span style="width: {{ .Percent }}%"></span></td>
+                        <td class="num">{{ .Percent }}%</td>
+                    </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+
+            <h2>Key facts</h2>
+            <dl class="facts">
+                <div><dt>Ticker</dt><dd>{{ $.fund.Item.Ticker }}</dd></div>
+                <div><dt>Risk</dt><dd>{{ template "risk" $.fund.Item.RiskLevel }} {{ $.fund.Item.RiskLevel }} of 7, {{ riskLabel $.fund.Item.RiskLevel }}</dd></div>
+                <div><dt>Yearly cost</dt><dd>{{ renderPercent $.fund.Item.ExpenseRatioBps }}</dd></div>
+                <div><dt>Suggested time invested</dt><dd>{{ $.fund.Item.HorizonYears }}{{ if eq $.fund.Item.HorizonYears 1 }} year{{ else }} years{{ end }} or more</dd></div>
+            </dl>
+        </div>
+
+        <aside class="panel">
+            <img src="{{ $.baseUrl }}{{ $.fund.Item.Picture }}" alt="">
+            <form method="POST" action="{{ $.baseUrl }}/proposal">
+                <input type="hidden" name="fund_id" value="{{ $.fund.Item.Id }}">
+                <div class="price"><span>Share price (NAV)</span><strong>{{ renderMoney $.fund.Nav }}</strong></div>
+                <label for="shares">Shares</label>
+                <input type="number" name="shares" id="shares" value="10" min="1" max="10000" step="1" required>
+                <button type="submit" class="button">Add to proposal</button>
+                <p class="note">Nothing is invested until you submit your proposal.</p>
+            </form>
+        </aside>
+    </div>
+
+    {{ if $.insight }}{{ template "insight" $ }}{{ end }}
+    {{ if $.recommendations }}{{ template "recommendations" $ }}{{ end }}
+</main>
+{{ template "footer" . }}
+{{ end }}

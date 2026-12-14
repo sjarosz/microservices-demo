@@ -1,8 +1,8 @@
-# Online Boutique quickstart
+# Cymbal Investments quickstart
 
-This tutorial shows you how to deploy **[Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo)** to a Kubernetes cluster.
+This tutorial shows you how to deploy **[Cymbal Investments](https://github.com/GoogleCloudPlatform/microservices-demo)** to a Kubernetes cluster.
 
-You'll be able to run Online Boutique on:
+You'll be able to run Cymbal Investments on:
 - a local **[minikube](https://minikube.sigs.k8s.io/docs/)** cluster, which comes built in to the Cloud Shell instance
 - a **[Google Kubernetes Engine](https://cloud.google.com/kubernetes-engine)** cluster using a new or existing [Google Cloud project](https://cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project)
 
@@ -39,7 +39,7 @@ In order to create a GKE cluster, you'll need to **[create a Google Cloud projec
 
 4. Apply the following configurations in the GKE wizard:  
 > - Zone: us-central1-b
-> - Cluster name: onlineboutique
+> - Cluster name: cymbalinvestments
 > - Node count: 4
 > - Machine type: e2-standard-2
 
@@ -48,7 +48,7 @@ In order to create a GKE cluster, you'll need to **[create a Google Cloud projec
 
 ## Run on Kubernetes
 
-Now you can run Online Boutique on your Kubernetes cluster!
+Now you can run Cymbal Investments on your Kubernetes cluster!
 
 1. Launch the <walkthrough-editor-spotlight spotlightId="cloud-code-status-bar">Cloud Code menu</walkthrough-editor-spotlight> from the status bar and select <walkthrough-editor-spotlight spotlightId="cloud-code-run-on-k8s">Run on Kubernetes</walkthrough-editor-spotlight>.
 
@@ -64,7 +64,7 @@ Cloud Code uses configurations defined in <walkthrough-editor-open-file filePath
 
 6. Once the app is running, the local URLs will be displayed in the <walkthrough-editor-spotlight spotlightId="output">Output</walkthrough-editor-spotlight> terminal. 
 
-7. To access your Online Boutique frontend service, click on the <walkthrough-spotlight-pointer spotlightId="devshell-web-preview-button" target="cloudshell">Web Preview button</walkthrough-spotlight-pointer> in the upper right of the editor window.
+7. To access your Cymbal Investments frontend service, click on the <walkthrough-spotlight-pointer spotlightId="devshell-web-preview-button" target="cloudshell">Web Preview button</walkthrough-spotlight-pointer> in the upper right of the editor window.
 
 8. Select **Change Port** and enter '4503' as the port, then click **Change and Preview**. Your app will open in a new window. 
 
@@ -94,13 +94,13 @@ If you've deployed your app to a GKE cluster in your Google Cloud project, you'l
 
 <walkthrough-conclusion-trophy></walkthrough-conclusion-trophy>
 
-Congratulations! You've successfully deployed Online Boutique using Cloud Shell.
+Congratulations! You've successfully deployed Cymbal Investments using Cloud Shell.
 
 <walkthrough-inline-feedback></walkthrough-inline-feedback>
 
 ##### What's next?
 
-Try other deployment options for Online Boutique:
+Try other deployment options for Cymbal Investments:
 - **Istio/Cloud Service Mesh**: <walkthrough-editor-open-file filePath="./kustomize/components/service-mesh-istio/README.md">See these instructions</walkthrough-editor-open-file>.
 
 Learn more about the [Cloud Shell](https://cloud.google.com/shell) IDE environment and the [Cloud Code](https://cloud.google.com/code) extension.

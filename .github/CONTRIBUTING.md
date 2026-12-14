@@ -1,6 +1,6 @@
 # How to Contribute
 
-Thank you so much for your interest in contributing to Online Boutique.
+Thank you so much for your interest in contributing to Cymbal Investments.
 Before contributing, you must:
 * Sign the [Contributor License Agreement (CLA)](#contributor-license-agreement).
 * Follow the [Google Open Source Community Guidelines](https://opensource.google.com/conduct/).
@@ -8,7 +8,7 @@ Before contributing, you must:
 
 ## Contributor License Agreement
 
-Contributions to Online Boutique must be accompanied by a Contributor License
+Contributions to Cymbal Investments must be accompanied by a Contributor License
 Agreement (CLA). You (or your employer) retain the copyright to your contribution.
 The CLA gives us permission to use and redistribute your contributions as
 part of the project. Head over to <https://cla.developers.google.com/> to see
@@ -22,8 +22,8 @@ again.
 
 Here's the process for making a change to this repository:
 
-1. Review Online Boutique's [purpose](/docs/purpose.md) and [product requirements](/docs/product-requirements.md).
-1. If your proposed changes **do not align** with the purpose and product requirements of Online Boutique, you may be asked to instead maintain your own fork of this repository.
+1. Review Cymbal Investments's [purpose](/docs/purpose.md) and [product requirements](/docs/product-requirements.md).
+1. If your proposed changes **do not align** with the purpose and product requirements of Cymbal Investments, you may be asked to instead maintain your own fork of this repository.
 1. For **small changes** (such as a bug fixes or spelling corrections):
     1. Fork this repository and submit a [pull request](https://help.github.com/articles/about-pull-requests/).
     1. Wait for a maintainer of this repository to review your change.

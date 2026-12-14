@@ -33,7 +33,7 @@ if __name__ == "__main__":
     channel = grpc.insecure_channel('localhost:'+port)
     stub = demo_pb2_grpc.RecommendationServiceStub(channel)
     # form request
-    request = demo_pb2.ListRecommendationsRequest(user_id="test", product_ids=["test"])
+    request = demo_pb2.ListRecommendationsRequest(user_id="test", fund_ids=["test"])
     # make call to server
     response = stub.ListRecommendations(request)
     logger.info(response)

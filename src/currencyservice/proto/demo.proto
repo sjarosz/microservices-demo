@@ -14,37 +14,41 @@
 
 syntax = "proto3";
 
-package hipstershop;
+package cymbalinvestments;
 
-// -----------------Cart service-----------------
+option go_package = "github.com/GoogleCloudPlatform/microservices-demo/cymbalinvestments";
 
-service CartService {
+// -----------------Proposal service-----------------
+// Holds a client's draft investment proposal until it is submitted.
+
+service ProposalService {
     rpc AddItem(AddItemRequest) returns (Empty) {}
-    rpc GetCart(GetCartRequest) returns (Cart) {}
-    rpc EmptyCart(EmptyCartRequest) returns (Empty) {}
+    rpc GetProposal(GetProposalRequest) returns (Proposal) {}
+    rpc EmptyProposal(EmptyProposalRequest) returns (Empty) {}
 }
 
-message CartItem {
-    string product_id = 1;
-    int32  quantity = 2;
+message ProposalItem {
+    string fund_id = 1;
+    // Whole shares of the fund.
+    int32  shares = 2;
 }
 
 message AddItemRequest {
     string user_id = 1;
-    CartItem item = 2;
+    ProposalItem item = 2;
 }
 
-message EmptyCartRequest {
+message EmptyProposalRequest {
     string user_id = 1;
 }
 
-message GetCartRequest {
+message GetProposalRequest {
     string user_id = 1;
 }
 
-message Cart {
+message Proposal {
     string user_id = 1;
-    repeated CartItem items = 2;
+    repeated ProposalItem items = 2;
 }
 
 message Empty {}
@@ -57,72 +61,100 @@ service RecommendationService {
 
 message ListRecommendationsRequest {
     string user_id = 1;
-    repeated string product_ids = 2;
+    repeated string fund_ids = 2;
 }
 
 message ListRecommendationsResponse {
-    repeated string product_ids = 1;
+    repeated string fund_ids = 1;
 }
 
-// ---------------Product Catalog----------------
+// ---------------Fund Catalog----------------
 
-service ProductCatalogService {
-    rpc ListProducts(Empty) returns (ListProductsResponse) {}
-    rpc GetProduct(GetProductRequest) returns (Product) {}
-    rpc SearchProducts(SearchProductsRequest) returns (SearchProductsResponse) {}
+service FundCatalogService {
+    rpc ListFunds(Empty) returns (ListFundsResponse) {}
+    rpc GetFund(GetFundRequest) returns (Fund) {}
+    rpc SearchFunds(SearchFundsRequest) returns (SearchFundsResponse) {}
 }
 
-message Product {
+message Fund {
     string id = 1;
     string name = 2;
     string description = 3;
     string picture = 4;
-    Money price_usd = 5;
+    // Net asset value (NAV) of one share, in US dollars.
+    Money nav_usd = 5;
 
-    // Categories such as "clothing" or "kitchen" that can be used to look up
-    // other related products.
+    // Categories such as "equity" or "fixed-income" that can be used to look up
+    // other related funds.
     repeated string categories = 6;
+
+    string ticker = 7;
+    string asset_class = 8;
+    string region = 9;
+
+    // 1 (lowest risk) to 7 (highest risk).
+    int32 risk_level = 10;
+
+    // Ongoing annual charge, in basis points (hundredths of a percent).
+    int32 expense_ratio_bps = 11;
+
+    // Suggested minimum time to stay invested, in years.
+    int32 horizon_years = 12;
+
+    // What the fund is designed to do for the client.
+    string objective = 13;
+
+    repeated Allocation allocation = 14;
 }
 
-message ListProductsResponse {
-    repeated Product products = 1;
+// One slice of a fund's portfolio, for example 60 percent in "US equities".
+message Allocation {
+    string name = 1;
+    int32 percent = 2;
 }
 
-message GetProductRequest {
+message ListFundsResponse {
+    repeated Fund funds = 1;
+}
+
+message GetFundRequest {
     string id = 1;
 }
 
-message SearchProductsRequest {
+message SearchFundsRequest {
     string query = 1;
 }
 
-message SearchProductsResponse {
-    repeated Product results = 1;
+message SearchFundsResponse {
+    repeated Fund results = 1;
 }
 
-// ---------------Shipping Service----------
+// ---------------Settlement Service----------
 
-service ShippingService {
-    rpc GetQuote(GetQuoteRequest) returns (GetQuoteResponse) {}
-    rpc ShipOrder(ShipOrderRequest) returns (ShipOrderResponse) {}
+service SettlementService {
+    // The dealing fee for a set of fund orders.
+    rpc GetFeeQuote(GetFeeQuoteRequest) returns (GetFeeQuoteResponse) {}
+    rpc SettleOrder(SettleOrderRequest) returns (SettleOrderResponse) {}
 }
 
-message GetQuoteRequest {
-    Address address = 1;
-    repeated CartItem items = 2;
+message GetFeeQuoteRequest {
+    repeated ProposalItem items = 1;
 }
 
-message GetQuoteResponse {
+message GetFeeQuoteResponse {
     Money cost_usd = 1;
 }
 
-message ShipOrderRequest {
-    Address address = 1;
-    repeated CartItem items = 2;
+message SettleOrderRequest {
+    string order_id = 1;
+    repeated ProposalItem items = 2;
 }
 
-message ShipOrderResponse {
-    string tracking_id = 1;
+message SettleOrderResponse {
+    string settlement_reference = 1;
+
+    // The day the shares are delivered, as YYYY-MM-DD.
+    string settlement_date = 2;
 }
 
 message Address {
@@ -170,45 +202,52 @@ message CurrencyConversionRequest {
     string to_code = 2;
 }
 
-// -------------Payment service-----------------
+// -------------Funding service-----------------
 
-service PaymentService {
-    rpc Charge(ChargeRequest) returns (ChargeResponse) {}
+service FundingService {
+    // Debits the client's bank account to pay for an investment.
+    rpc DebitAccount(DebitAccountRequest) returns (DebitAccountResponse) {}
 }
 
-message CreditCardInfo {
-    string credit_card_number = 1;
-    int32 credit_card_cvv = 2;
-    int32 credit_card_expiration_year = 3;
-    int32 credit_card_expiration_month = 4;
+message BankAccount {
+    string account_holder = 1;
+
+    // Nine-digit ABA routing number.
+    string routing_number = 2;
+    string account_number = 3;
+
+    // "checking" or "savings".
+    string account_type = 4;
 }
 
-message ChargeRequest {
+message DebitAccountRequest {
     Money amount = 1;
-    CreditCardInfo credit_card = 2;
+    BankAccount bank_account = 2;
 }
 
-message ChargeResponse {
+message DebitAccountResponse {
     string transaction_id = 1;
 }
 
-// -------------Email service-----------------
+// -------------Notification service-----------------
 
-service EmailService {
+service NotificationService {
     rpc SendOrderConfirmation(SendOrderConfirmationRequest) returns (Empty) {}
 }
 
 message OrderItem {
-    CartItem item = 1;
-    Money cost = 2;
+    ProposalItem item = 1;
+    // NAV of one share, in the client's currency.
+    Money nav = 2;
 }
 
 message OrderResult {
     string   order_id = 1;
-    string   shipping_tracking_id = 2;
-    Money shipping_cost = 3;
-    Address  shipping_address = 4;
+    string   settlement_reference = 2;
+    Money    dealing_fee = 3;
+    Address  client_address = 4;
     repeated OrderItem items = 5;
+    string   settlement_date = 6;
 }
 
 message SendOrderConfirmationRequest {
@@ -217,9 +256,9 @@ message SendOrderConfirmationRequest {
 }
 
 
-// -------------Checkout service-----------------
+// -------------Investment service-----------------
 
-service CheckoutService {
+service InvestmentService {
     rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse) {}
 }
 
@@ -229,32 +268,32 @@ message PlaceOrderRequest {
 
     Address address = 3;
     string email = 5;
-    CreditCardInfo credit_card = 6;
+    BankAccount bank_account = 6;
 }
 
 message PlaceOrderResponse {
     OrderResult order = 1;
 }
 
-// ------------Ad service------------------
+// ------------Insight service------------------
 
-service AdService {
-    rpc GetAds(AdRequest) returns (AdResponse) {}
+service InsightService {
+    rpc GetInsights(InsightRequest) returns (InsightResponse) {}
 }
 
-message AdRequest {
+message InsightRequest {
     // List of important key words from the current page describing the context.
     repeated string context_keys = 1;
 }
 
-message AdResponse {
-    repeated Ad ads = 1;
+message InsightResponse {
+    repeated Insight insights = 1;
 }
 
-message Ad {
-    // url to redirect to when an ad is clicked.
+message Insight {
+    // url to redirect to when the insight is clicked.
     string redirect_url = 1;
 
-    // short advertisement text to display.
+    // short market insight to display.
     string text = 2;
 }

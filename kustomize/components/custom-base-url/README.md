@@ -1,12 +1,12 @@
-# Customize the Base URL for Online Boutique
+# Customize the Base URL for Cymbal Investments
 
-This component allows you to change the base URL for the Online Boutique application. By default, the application uses the root path ("/") as its base URL. This customization sets the base URL to "/online-boutique" and updates the health check paths accordingly.
+This component allows you to change the base URL for the Cymbal Investments application. By default, the application uses the root path ("/") as its base URL. This customization sets the base URL to "/cymbal-investments" and updates the health check paths accordingly.
 
 ## What it does
 
-1. Sets the `BASE_URL` environment variable to "/online-boutique" for the frontend deployment.
-2. Updates the liveness probe path to "/online-boutique/_healthz".
-3. Updates the readiness probe path to "/online-boutique/_healthz".
+1. Sets the `BASE_URL` environment variable to "/cymbal-investments" for the frontend deployment.
+2. Updates the liveness probe path to "/cymbal-investments/_healthz".
+3. Updates the readiness probe path to "/cymbal-investments/_healthz".
 
 ## How to use
 

@@ -45,7 +45,7 @@ jobs:
     - name: Go Unit Tests
       timeout-minutes: 10
       run: |
-        for SERVICE in "shippingservice" "productcatalogservice"; do
+        for SERVICE in "settlementservice" "fundcatalogservice"; do
           echo "testing $SERVICE..."
           pushd src/$SERVICE
           go test
@@ -54,7 +54,7 @@ jobs:
     - name: C# Unit Tests
       timeout-minutes: 10
       run: |
-        dotnet test src/cartservice/
+        dotnet test src/proposalservice/
   deployment-tests:
     runs-on: ubuntu-24.04
     needs: code-tests
@@ -119,18 +119,18 @@ jobs:
       run: |
         set -x
         kubectl config set-context --current --namespace=$NAMESPACE
-        kubectl wait --for=condition=available --timeout=1000s deployment/redis-cart
-        kubectl wait --for=condition=available --timeout=1000s deployment/adservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/cartservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/checkoutservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/redis-proposal
+        kubectl wait --for=condition=available --timeout=1000s deployment/insightservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/proposalservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/investmentservice
         kubectl wait --for=condition=available --timeout=1000s deployment/currencyservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/emailservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/notificationservice
         kubectl wait --for=condition=available --timeout=1000s deployment/frontend
         kubectl wait --for=condition=available --timeout=1000s deployment/loadgenerator
-        kubectl wait --for=condition=available --timeout=1000s deployment/paymentservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/productcatalogservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/fundingservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/fundcatalogservice
         kubectl wait --for=condition=available --timeout=1000s deployment/recommendationservice
-        kubectl wait --for=condition=available --timeout=1000s deployment/shippingservice
+        kubectl wait --for=condition=available --timeout=1000s deployment/settlementservice
     - name: Smoke Test
       timeout-minutes: 5
       run: |

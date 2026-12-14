@@ -74,6 +74,7 @@ else {
 }
 
 const path = require('path');
+const convertMoney = require('./convert');
 const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 
@@ -82,7 +83,7 @@ const HEALTH_PROTO_PATH = path.join(__dirname, './proto/grpc/health/v1/health.pr
 
 const PORT = process.env.PORT;
 
-const shopProto = _loadProto(MAIN_PROTO_PATH).hipstershop;
+const shopProto = _loadProto(MAIN_PROTO_PATH).cymbalinvestments;
 const healthProto = _loadProto(HEALTH_PROTO_PATH).grpc.health.v1;
 
 /**
@@ -112,17 +113,6 @@ function _getCurrencyData (callback) {
 }
 
 /**
- * Helper function that handles decimal/fractional carrying
- */
-function _carry (amount) {
-  const fractionSize = Math.pow(10, 9);
-  amount.nanos += (amount.units % 1) * fractionSize;
-  amount.units = Math.floor(amount.units) + Math.floor(amount.nanos / fractionSize);
-  amount.nanos = amount.nanos % fractionSize;
-  return amount;
-}
-
-/**
  * Lists the supported currencies
  */
 function getSupportedCurrencies (call, callback) {
@@ -140,24 +130,7 @@ function convert (call, callback) {
     _getCurrencyData((data) => {
       const request = call.request;
 
-      // Convert: from_currency --> EUR
-      const from = request.from;
-      const euros = _carry({
-        units: from.units / data[from.currency_code],
-        nanos: from.nanos / data[from.currency_code]
-      });
-
-      euros.nanos = Math.round(euros.nanos);
-
-      // Convert: EUR --> to_currency
-      const result = _carry({
-        units: euros.units * data[request.to_code],
-        nanos: euros.nanos * data[request.to_code]
-      });
-
-      result.units = Math.floor(result.units);
-      result.nanos = Math.floor(result.nanos);
-      result.currency_code = request.to_code;
+      const result = convertMoney(request.from, request.to_code, data);
 
       logger.info(`conversion request successful`);
       callback(null, result);

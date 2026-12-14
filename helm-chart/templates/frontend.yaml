@@ -19,7 +19,7 @@ kind: ServiceAccount
 metadata:
   name: {{ .Values.frontend.name }}
   namespace: {{.Release.Namespace}}
-  {{- if not .Values.serviceAccounts.annotationsOnlyForCartservice }}
+  {{- if not .Values.serviceAccounts.annotationsOnlyForProposalservice }}
   {{- with .Values.serviceAccounts.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -80,7 +80,7 @@ spec:
               port: 8080
               httpHeaders:
               - name: "Cookie"
-                value: "shop_session-id=x-readiness-probe"
+                value: "invest_session-id=x-readiness-probe"
           livenessProbe:
             initialDelaySeconds: 10
             httpGet:
@@ -88,26 +88,26 @@ spec:
               port: 8080
               httpHeaders:
               - name: "Cookie"
-                value: "shop_session-id=x-liveness-probe"
+                value: "invest_session-id=x-liveness-probe"
           env:
           - name: PORT
             value: "8080"
-          - name: PRODUCT_CATALOG_SERVICE_ADDR
-            value: "{{ .Values.productCatalogService.name }}:3550"
+          - name: FUND_CATALOG_SERVICE_ADDR
+            value: "{{ .Values.fundCatalogService.name }}:3550"
           - name: CURRENCY_SERVICE_ADDR
             value: "{{ .Values.currencyService.name }}:7000"
-          - name: CART_SERVICE_ADDR
-            value: "{{ .Values.cartService.name }}:7070"
+          - name: PROPOSAL_SERVICE_ADDR
+            value: "{{ .Values.proposalService.name }}:7070"
           - name: RECOMMENDATION_SERVICE_ADDR
             value: "{{ .Values.recommendationService.name }}:8080"
-          - name: SHIPPING_SERVICE_ADDR
-            value: "{{ .Values.shippingService.name }}:50051"
-          - name: CHECKOUT_SERVICE_ADDR
-            value: "{{ .Values.checkoutService.name }}:5050"
-          - name: AD_SERVICE_ADDR
-            value: "{{ .Values.adService.name }}:9555"
-          - name: SHOPPING_ASSISTANT_SERVICE_ADDR
-            value: "{{ .Values.shoppingAssistantService.name }}:80"
+          - name: SETTLEMENT_SERVICE_ADDR
+            value: "{{ .Values.settlementService.name }}:50051"
+          - name: INVESTMENT_SERVICE_ADDR
+            value: "{{ .Values.investmentService.name }}:5050"
+          - name: INSIGHT_SERVICE_ADDR
+            value: "{{ .Values.insightService.name }}:9555"
+          - name: ADVISOR_ASSISTANT_SERVICE_ADDR
+            value: "{{ .Values.advisorAssistantService.name }}:80"
           - name: ENV_PLATFORM
             value: {{ .Values.frontend.platform | quote }}
           {{- if .Values.opentelemetryCollector.create }}
@@ -124,10 +124,10 @@ spec:
           - name: ENABLE_PROFILER
             value: "1"
           {{- end }}
-          - name: CYMBAL_BRANDING
-            value: {{ .Values.frontend.cymbalBranding | quote }}
+          - name: BRAND_NAME
+            value: {{ .Values.frontend.brandName | quote }}
           - name: ENABLE_ASSISTANT
-            value: {{ .Values.shoppingAssistantService.create | quote }}
+            value: {{ .Values.advisorAssistantService.create | quote }}
           - name: ENABLE_SINGLE_SHARED_SESSION
             value: {{ .Values.frontend.singleSharedSession | quote }}
           resources:
@@ -215,13 +215,13 @@ spec:
   egress:
   - hosts:
     - istio-system/*
-    - ./{{ .Values.adService.name }}.{{ .Release.Namespace }}.svc.cluster.local
-    - ./{{ .Values.cartService.name }}.{{ .Release.Namespace }}.svc.cluster.local
-    - ./{{ .Values.checkoutService.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    - ./{{ .Values.insightService.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    - ./{{ .Values.proposalService.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    - ./{{ .Values.investmentService.name }}.{{ .Release.Namespace }}.svc.cluster.local
     - ./{{ .Values.currencyService.name }}.{{ .Release.Namespace }}.svc.cluster.local
-    - ./{{ .Values.productCatalogService.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    - ./{{ .Values.fundCatalogService.name }}.{{ .Release.Namespace }}.svc.cluster.local
     - ./{{ .Values.recommendationService.name }}.{{ .Release.Namespace }}.svc.cluster.local
-    - ./{{ .Values.shippingService.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    - ./{{ .Values.settlementService.name }}.{{ .Release.Namespace }}.svc.cluster.local
     {{- if .Values.opentelemetryCollector.create }}
     - ./{{ .Values.opentelemetryCollector.name }}.{{ .Release.Namespace }}.svc.cluster.local
     {{- end }}

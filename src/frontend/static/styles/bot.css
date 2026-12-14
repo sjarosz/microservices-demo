@@ -46,7 +46,7 @@
   margin-left: 20%;
   padding: 16px;
   border-radius: 16px;
-  background-color: var(--blue);
+  background-color: var(--accent);
 }
 
 .bot-input {
@@ -59,10 +59,6 @@
   padding: 16px;
   border-radius: 16px;
   background-color: white;
-}
-
-.bot-input-file-button {
-  padding-top: 5px;
 }
 
 .bot-input-text {
@@ -78,29 +74,15 @@
   color: white;
 }
 
-.user-image-div {
-  position: relative;
-  width: 100%;
-  height: 150px;
-}
-
-.user-image {
-  position: absolute;
-  right: 0;
-  border-radius: 16px;
-  margin-right: 16px;
-  height: 150px;
-}
-
 .bot-input-button {
   display: inline-block;
-  border: solid 1px var(--blue);
+  border: solid 1px var(--accent);
   padding: 8px 16px;
   outline: none;
   font-size: 14px;
   border-radius: 22px;
   cursor: pointer;
-  background-color: var(--blue);
+  background-color: var(--accent);
   color: white;
 }
 
@@ -111,12 +93,12 @@ button[disabled]{
   color: #666666;
 }
 
-.bot-products {
+.bot-funds {
   margin-left: 16px;
   margin-right: 20%;
 }
 
-.bot-product {
+.bot-fund {
   height: 150px;
   margin-bottom: 16px;
   display: flex;
@@ -126,14 +108,14 @@ button[disabled]{
   color: black;
 }
 
-.bot-product-img {
+.bot-fund-img {
   height: 150px;
   border-top-left-radius: 16px;
   border-bottom-left-radius: 16px;
   margin-right: 16px;
 }
 
-.bot-product-description {
+.bot-fund-description {
   float: right;
   width: calc(100% - 180px);
 }

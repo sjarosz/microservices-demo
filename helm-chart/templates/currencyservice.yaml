@@ -19,7 +19,7 @@ kind: ServiceAccount
 metadata:
   name: {{ .Values.currencyService.name }}
   namespace: {{.Release.Namespace}}
-  {{- if not .Values.serviceAccounts.annotationsOnlyForCartservice }}
+  {{- if not .Values.serviceAccounts.annotationsOnlyForProposalservice }}
   {{- with .Values.serviceAccounts.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -135,7 +135,7 @@ spec:
           app: {{ .Values.frontend.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.checkoutService.name }}
+          app: {{ .Values.investmentService.name }}
     ports:
      - port: 7000
        protocol: TCP
@@ -177,15 +177,15 @@ spec:
         principals:
         {{- if .Values.serviceAccounts.create }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.frontend.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.checkoutService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.investmentService.name }}
         {{- else }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/default
         {{- end }}
     to:
     - operation:
         paths:
-        - /hipstershop.CurrencyService/Convert
-        - /hipstershop.CurrencyService/GetSupportedCurrencies
+        - /cymbalinvestments.CurrencyService/Convert
+        - /cymbalinvestments.CurrencyService/GetSupportedCurrencies
         methods:
         - POST
         ports:

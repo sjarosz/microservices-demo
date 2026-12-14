@@ -1,0 +1,25 @@
+{
+  "name": "fundingservice",
+  "version": "0.0.1",
+  "description": "Funding microservice: debits the client's bank account (mock)",
+  "repository": "https://github.com/GoogleCloudPlatform/microservices-demo",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "author": "Jonathan Lui",
+  "license": "ISC",
+  "dependencies": {
+    "@google-cloud/profiler": "8.2.1",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "0.302.0",
+    "@opentelemetry/instrumentation-grpc": "0.302.0",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/semantic-conventions": "1.45.0",
+    "pino": "10.4.0",
+    "uuid": "^14.0.0"
+  }
+}

@@ -1,6 +1,6 @@
 ## Purpose
 
-Today, the primary purpose of Online Boutique is to demonstrate:
+Today, the primary purpose of Cymbal Investments is to demonstrate:
 
 * [Google Kubernetes Engine (GKE)](https://cloud.google.com/kubernetes-engine)
 * [Anthos](https://cloud.google.com/anthos)
@@ -12,4 +12,4 @@ while being accessible and useful to all new Kubernetes users.
 ### Why does the purpose matter?
 
 We filter and prioritize the work to be done in this repository based on the purpose defined above.
-If you wish to make changes to this repository that do not align with the above purpose, we encourage you to maintain your own fork of Online Boutique.
+If you wish to make changes to this repository that do not align with the above purpose, we encourage you to maintain your own fork of Cymbal Investments.

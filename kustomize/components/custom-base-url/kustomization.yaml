@@ -23,10 +23,10 @@ patches:
       path: /spec/template/spec/containers/0/env/-
       value:
         name: BASE_URL
-        value: /online-boutique
+        value: /cymbal-investments
     - op: replace
       path: /spec/template/spec/containers/0/livenessProbe/httpGet/path
-      value: /online-boutique/_healthz
+      value: /cymbal-investments/_healthz
     - op: replace
       path: /spec/template/spec/containers/0/readinessProbe/httpGet/path
-      value: /online-boutique/_healthz
+      value: /cymbal-investments/_healthz

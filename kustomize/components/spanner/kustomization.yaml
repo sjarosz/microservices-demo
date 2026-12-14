@@ -15,12 +15,12 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
-# cartservice - replace REDIS_ADDR by SPANNER_CONNECTION_STRING for the cartservice Deployment
+# proposalservice - replace REDIS_ADDR by SPANNER_CONNECTION_STRING for the proposalservice Deployment
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: cartservice
+      name: proposalservice
     spec:
       template:
         spec:
@@ -31,25 +31,25 @@ patches:
                 $patch: delete
               - name: SPANNER_CONNECTION_STRING
                 value: projects/SPANNER_PROJECT/instances/SPANNER_INSTANCE/databases/SPANNER_DATABASE
-# cartservice - add the GSA annotation for the cartservice KSA
+# proposalservice - add the GSA annotation for the proposalservice KSA
 - patch: |-
     apiVersion: v1
     kind: ServiceAccount
     metadata:
-      name: cartservice
+      name: proposalservice
       annotations:
         iam.gke.io/gcp-service-account: SPANNER_DB_USER_GSA_ID
-# redis - remove the redis-cart Deployment
+# redis - remove the redis-proposal Deployment
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: redis-cart
+      name: redis-proposal
     $patch: delete
-# redis - remove the redis-cart Service
+# redis - remove the redis-proposal Service
 - patch: |-
     apiVersion: v1
     kind: Service
     metadata:
-      name: redis-cart
+      name: redis-proposal
     $patch: delete

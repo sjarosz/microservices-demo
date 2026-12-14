@@ -17,19 +17,21 @@
 import random
 from locust import FastHttpUser, TaskSet, between
 from faker import Faker
-import datetime
 fake = Faker()
 
-products = [
-    '0PUK6V6EV0',
-    '1YMWWN1N4O',
-    '2ZYFJ3GM2N',
-    '66VCHSJNUP',
-    '6E92ZMYYFZ',
-    '9SIQT8TOJO',
-    'L9ECAV7KIM',
-    'LS4PSXUNUM',
-    'OLJCESPC7Z']
+funds = [
+    'CIGEQ',
+    'CIUSL',
+    'CIEMG',
+    'CIDIV',
+    'CIGBL',
+    'CIUST',
+    'CIBAL',
+    'CIT45',
+    'CIINF',
+    'CIREA',
+    'CICLM',
+    'CIMMF']
 
 def index(l):
     l.client.get("/")
@@ -39,38 +41,38 @@ def setCurrency(l):
     l.client.post("/setCurrency",
         {'currency_code': random.choice(currencies)})
 
-def browseProduct(l):
-    l.client.get("/product/" + random.choice(products))
+def browseFund(l):
+    l.client.get("/fund/" + random.choice(funds))
 
-def viewCart(l):
-    l.client.get("/cart")
+def viewProposal(l):
+    l.client.get("/proposal")
 
-def addToCart(l):
-    product = random.choice(products)
-    l.client.get("/product/" + product)
-    l.client.post("/cart", {
-        'product_id': product,
-        'quantity': random.randint(1,10)})
+def addToProposal(l):
+    fund = random.choice(funds)
+    l.client.get("/fund/" + fund)
+    l.client.post("/proposal", {
+        'fund_id': fund,
+        'shares': random.randint(1, 500)})
     
-def empty_cart(l):
-    l.client.post('/cart/empty')
+def empty_proposal(l):
+    l.client.post('/proposal/empty')
 
-def checkout(l):
-    addToCart(l)
-    current_year = datetime.datetime.now().year+1
-    l.client.post("/cart/checkout", {
+def invest(l):
+    addToProposal(l)
+    l.client.post("/proposal/invest", {
         'email': fake.email(),
         'street_address': fake.street_address(),
         'zip_code': fake.zipcode(),
         'city': fake.city(),
         'state': fake.state_abbr(),
         'country': fake.country(),
-        'credit_card_number': fake.credit_card_number(card_type="visa"),
-        'credit_card_expiration_month': random.randint(1, 12),
-        'credit_card_expiration_year': random.randint(current_year, current_year + 70),
-        'credit_card_cvv': f"{random.randint(100, 999)}",
+        'account_holder': fake.name(),
+        'routing_number': '110000000',
+        'account_number': str(random.randint(10**9, 10**12)),
+        'account_type': random.choice(['checking', 'savings']),
+        'risk_acknowledged': 'yes',
     })
-    
+
 def logout(l):
     l.client.get('/logout')  
 
@@ -82,10 +84,10 @@ class UserBehavior(TaskSet):
 
     tasks = {index: 1,
         setCurrency: 2,
-        browseProduct: 10,
-        addToCart: 2,
-        viewCart: 3,
-        checkout: 1}
+        browseFund: 10,
+        addToProposal: 2,
+        viewProposal: 3,
+        invest: 1}
 
 class WebsiteUser(FastHttpUser):
     tasks = [UserBehavior]

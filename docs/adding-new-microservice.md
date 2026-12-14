@@ -1,6 +1,6 @@
 # Adding a new microservice
 
-This document outlines the steps required to add a new microservice to the Online Boutique application.
+This document outlines the steps required to add a new microservice to the Cymbal Investments application.
 
 ## 1. Create a new directory
 

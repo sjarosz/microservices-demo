@@ -19,7 +19,7 @@ kind: ServiceAccount
 metadata:
   name: {{ .Values.opentelemetryCollector.name }}
   namespace: {{.Release.Namespace}}
-  {{- if not .Values.serviceAccounts.annotationsOnlyForCartservice }}
+  {{- if not .Values.serviceAccounts.annotationsOnlyForProposalservice }}
   {{- with .Values.serviceAccounts.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -172,19 +172,19 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          app: {{ .Values.adService.name }}
+          app: {{ .Values.insightService.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.cartService.name }}
+          app: {{ .Values.proposalService.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.checkoutService.name }}
+          app: {{ .Values.investmentService.name }}
     - podSelector:
         matchLabels:
           app: {{ .Values.currencyService.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.emailService.name }}
+          app: {{ .Values.notificationService.name }}
     - podSelector:
         matchLabels:
           app: {{ .Values.frontend.name }}
@@ -193,16 +193,16 @@ spec:
           app: {{ .Values.loadGenerator.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.paymentService.name }}
+          app: {{ .Values.fundingService.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.productCatalogService.name }}
+          app: {{ .Values.fundCatalogService.name }}
     - podSelector:
         matchLabels:
           app: {{ .Values.recommendationService.name }}
     - podSelector:
         matchLabels:
-          app: {{ .Values.shippingService.name }}
+          app: {{ .Values.settlementService.name }}
     ports:
      - port: 4317
        protocol: TCP
@@ -240,17 +240,17 @@ spec:
     - source:
         principals:
         {{- if .Values.serviceAccounts.create }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.adService.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.cartService.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.checkoutService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.insightService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.proposalService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.investmentService.name }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.currencyService.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.emailService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.notificationService.name }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.frontend.name }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.loadGenerator.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.paymentService.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.productCatalogService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.fundingService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.fundCatalogService.name }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.recommendationService.name }}
-        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.shippingService.name }}
+        - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.settlementService.name }}
         {{- else }}
         - cluster.local/ns/{{ .Release.Namespace }}/sa/default
         {{- end }}

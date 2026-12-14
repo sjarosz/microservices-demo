@@ -1,10 +1,10 @@
 # GitHub Actions Workflows
 
-This page describes the CI/CD workflows for the Online Boutique app, which run in [Github Actions](https://github.com/GoogleCloudPlatform/microservices-demo/actions).
+This page describes the CI/CD workflows for the Cymbal Investments app, which run in [Github Actions](https://github.com/GoogleCloudPlatform/microservices-demo/actions).
 
 ## Infrastructure
 
-The CI/CD pipelines for Online Boutique run on standard GitHub-hosted runners (Ubuntu). 
+The CI/CD pipelines for Cymbal Investments run on standard GitHub-hosted runners (Ubuntu). 
 
 We also host a test GKE cluster, which is where the deploy tests run. Every PR has its own namespace in the cluster.
 

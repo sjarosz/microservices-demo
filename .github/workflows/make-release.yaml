@@ -95,7 +95,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
           NEW_VERSION: ${{ inputs.version }}
           PR_BODY: |
-            This PR releases Online Boutique `${{ inputs.version }}`.
+            This PR releases Cymbal Investments `${{ inputs.version }}`.
 
             ## Tasks
             - [ ] Checks are all passing

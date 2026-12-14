@@ -31,6 +31,8 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pb "github.com/GoogleCloudPlatform/microservices-demo/src/frontend/genproto"
 	"github.com/GoogleCloudPlatform/microservices-demo/src/frontend/money"
@@ -44,12 +46,16 @@ type platformDetails struct {
 
 var (
 	frontendMessage  = strings.TrimSpace(os.Getenv("FRONTEND_MESSAGE"))
-	isCymbalBrand    = "true" == strings.ToLower(os.Getenv("CYMBAL_BRANDING"))
+	brandName        = brandNameFromEnv()
 	assistantEnabled = "true" == strings.ToLower(os.Getenv("ENABLE_ASSISTANT"))
 	templates        = template.Must(template.New("").
 				Funcs(template.FuncMap{
 			"renderMoney":        renderMoney,
 			"renderCurrencyLogo": renderCurrencyLogo,
+			"renderPercent":      renderPercent,
+			"renderDate":         renderDate,
+			"riskLabel":          riskLabel,
+			"riskScale":          func() []int32 { return []int32{1, 2, 3, 4, 5, 6, 7} },
 		}).ParseGlob("templates/*.html"))
 	plat platformDetails
 )
@@ -64,29 +70,41 @@ func (fe *frontendServer) homeHandler(w http.ResponseWriter, r *http.Request) {
 		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve currencies"), http.StatusInternalServerError)
 		return
 	}
-	products, err := fe.getProducts(r.Context())
+	funds, err := fe.getFunds(r.Context())
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve products"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve funds"), http.StatusInternalServerError)
 		return
 	}
-	cart, err := fe.getCart(r.Context(), sessionID(r))
+	proposal, err := fe.getProposal(r.Context(), sessionID(r))
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve cart"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve proposal"), http.StatusInternalServerError)
 		return
 	}
 
-	type productView struct {
-		Item  *pb.Product
-		Price *pb.Money
+	type fundView struct {
+		Item *pb.Fund
+		Nav  *pb.Money
 	}
-	ps := make([]productView, len(products))
-	for i, p := range products {
-		price, err := fe.convertCurrency(r.Context(), p.GetPriceUsd(), currentCurrency(r))
+	type assetClassView struct {
+		Name  string
+		Funds []fundView
+	}
+	// Group the funds by asset class, in the order the catalog lists them.
+	var classes []*assetClassView
+	byName := map[string]*assetClassView{}
+	for _, p := range funds {
+		nav, err := fe.convertCurrency(r.Context(), p.GetNavUsd(), currentCurrency(r))
 		if err != nil {
-			renderHTTPError(log, r, w, errors.Wrapf(err, "failed to do currency conversion for product %s", p.GetId()), http.StatusInternalServerError)
+			renderHTTPError(log, r, w, errors.Wrapf(err, "failed to do currency conversion for fund %s", p.GetId()), http.StatusInternalServerError)
 			return
 		}
-		ps[i] = productView{p, price}
+		class := byName[p.GetAssetClass()]
+		if class == nil {
+			class = &assetClassView{Name: p.GetAssetClass()}
+			byName[class.Name] = class
+			classes = append(classes, class)
+		}
+		class.Funds = append(class.Funds, fundView{p, nav})
 	}
 
 	// Set ENV_PLATFORM (default to local if not set; use env var if set; otherwise detect GCP, which overrides env)_
@@ -110,10 +128,11 @@ func (fe *frontendServer) homeHandler(w http.ResponseWriter, r *http.Request) {
 	if err := templates.ExecuteTemplate(w, "home", injectCommonTemplateData(r, map[string]interface{}{
 		"show_currency": true,
 		"currencies":    currencies,
-		"products":      ps,
-		"cart_size":     cartSize(cart),
+		"asset_classes": classes,
+		"fund_count":    len(funds),
+		"proposal_size": proposalSize(proposal),
 		"banner_color":  os.Getenv("BANNER_COLOR"), // illustrates canary deployments
-		"ad":            fe.chooseAd(r.Context(), []string{}, log),
+		"insight":       fe.chooseInsight(r.Context(), []string{}, log),
 	})); err != nil {
 		log.Error(err)
 	}
@@ -141,19 +160,19 @@ func (plat *platformDetails) setPlatformDetails(env string) {
 	}
 }
 
-func (fe *frontendServer) productHandler(w http.ResponseWriter, r *http.Request) {
+func (fe *frontendServer) fundHandler(w http.ResponseWriter, r *http.Request) {
 	log := r.Context().Value(ctxKeyLog{}).(logrus.FieldLogger)
 	id := mux.Vars(r)["id"]
 	if id == "" {
-		renderHTTPError(log, r, w, errors.New("product id not specified"), http.StatusBadRequest)
+		renderHTTPError(log, r, w, errors.New("fund id not specified"), http.StatusBadRequest)
 		return
 	}
 	log.WithField("id", id).WithField("currency", currentCurrency(r)).
-		Debug("serving product page")
+		Debug("serving fund page")
 
-	p, err := fe.getProduct(r.Context(), id)
+	p, err := fe.getFund(r.Context(), id)
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve product"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve fund"), http.StatusInternalServerError)
 		return
 	}
 	currencies, err := fe.getCurrencies(r.Context())
@@ -162,13 +181,13 @@ func (fe *frontendServer) productHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	cart, err := fe.getCart(r.Context(), sessionID(r))
+	proposal, err := fe.getProposal(r.Context(), sessionID(r))
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve cart"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve proposal"), http.StatusInternalServerError)
 		return
 	}
 
-	price, err := fe.convertCurrency(r.Context(), p.GetPriceUsd(), currentCurrency(r))
+	nav, err := fe.convertCurrency(r.Context(), p.GetNavUsd(), currentCurrency(r))
 	if err != nil {
 		renderHTTPError(log, r, w, errors.Wrap(err, "failed to convert currency"), http.StatusInternalServerError)
 		return
@@ -177,141 +196,134 @@ func (fe *frontendServer) productHandler(w http.ResponseWriter, r *http.Request)
 	// ignores the error retrieving recommendations since it is not critical
 	recommendations, err := fe.getRecommendations(r.Context(), sessionID(r), []string{id})
 	if err != nil {
-		log.WithField("error", err).Warn("failed to get product recommendations")
+		log.WithField("error", err).Warn("failed to get fund recommendations")
 	}
 
-	product := struct {
-		Item  *pb.Product
-		Price *pb.Money
-	}{p, price}
+	fund := struct {
+		Item *pb.Fund
+		Nav  *pb.Money
+	}{p, nav}
 
-	// Fetch packaging info (weight/dimensions) of the product
-	// The packaging service is an optional microservice you can run as part of a Google Cloud demo.
-	var packagingInfo *PackagingInfo = nil
-	if isPackagingServiceConfigured() {
-		packagingInfo, err = httpGetPackagingInfo(id)
-		if err != nil {
-			fmt.Println("Failed to obtain product's packaging info:", err)
-		}
-	}
-
-	if err := templates.ExecuteTemplate(w, "product", injectCommonTemplateData(r, map[string]interface{}{
-		"ad":              fe.chooseAd(r.Context(), p.Categories, log),
+	if err := templates.ExecuteTemplate(w, "fund", injectCommonTemplateData(r, map[string]interface{}{
+		"insight":         fe.chooseInsight(r.Context(), p.Categories, log),
 		"show_currency":   true,
 		"currencies":      currencies,
-		"product":         product,
+		"fund":            fund,
 		"recommendations": recommendations,
-		"cart_size":       cartSize(cart),
-		"packagingInfo":   packagingInfo,
+		"proposal_size":   proposalSize(proposal),
 	})); err != nil {
 		log.Println(err)
 	}
 }
 
-func (fe *frontendServer) addToCartHandler(w http.ResponseWriter, r *http.Request) {
+func (fe *frontendServer) addToProposalHandler(w http.ResponseWriter, r *http.Request) {
 	log := r.Context().Value(ctxKeyLog{}).(logrus.FieldLogger)
-	quantity, _ := strconv.ParseUint(r.FormValue("quantity"), 10, 32)
-	productID := r.FormValue("product_id")
-	payload := validator.AddToCartPayload{
-		Quantity:  quantity,
-		ProductID: productID,
+	shares, _ := strconv.ParseUint(r.FormValue("shares"), 10, 32)
+	fundID := r.FormValue("fund_id")
+	payload := validator.AddToProposalPayload{
+		Shares: shares,
+		FundID: fundID,
 	}
 	if err := payload.Validate(); err != nil {
 		renderHTTPError(log, r, w, validator.ValidationErrorResponse(err), http.StatusUnprocessableEntity)
 		return
 	}
-	log.WithField("product", payload.ProductID).WithField("quantity", payload.Quantity).Debug("adding to cart")
+	log.WithField("fund", payload.FundID).WithField("shares", payload.Shares).Debug("adding to proposal")
 
-	p, err := fe.getProduct(r.Context(), payload.ProductID)
+	p, err := fe.getFund(r.Context(), payload.FundID)
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve product"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve fund"), http.StatusInternalServerError)
 		return
 	}
 
-	if err := fe.insertCart(r.Context(), sessionID(r), p.GetId(), int32(payload.Quantity)); err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "failed to add to cart"), http.StatusInternalServerError)
+	if err := fe.insertProposal(r.Context(), sessionID(r), p.GetId(), int32(payload.Shares)); err != nil {
+		renderHTTPError(log, r, w, errors.Wrap(err, "failed to add to proposal"), http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("location", baseUrl + "/cart")
+	w.Header().Set("location", baseUrl+"/proposal")
 	w.WriteHeader(http.StatusFound)
 }
 
-func (fe *frontendServer) emptyCartHandler(w http.ResponseWriter, r *http.Request) {
+func (fe *frontendServer) emptyProposalHandler(w http.ResponseWriter, r *http.Request) {
 	log := r.Context().Value(ctxKeyLog{}).(logrus.FieldLogger)
-	log.Debug("emptying cart")
+	log.Debug("emptying proposal")
 
-	if err := fe.emptyCart(r.Context(), sessionID(r)); err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "failed to empty cart"), http.StatusInternalServerError)
+	if err := fe.emptyProposal(r.Context(), sessionID(r)); err != nil {
+		renderHTTPError(log, r, w, errors.Wrap(err, "failed to empty proposal"), http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("location", baseUrl + "/")
+	w.Header().Set("location", baseUrl+"/")
 	w.WriteHeader(http.StatusFound)
 }
 
-func (fe *frontendServer) viewCartHandler(w http.ResponseWriter, r *http.Request) {
+func (fe *frontendServer) viewProposalHandler(w http.ResponseWriter, r *http.Request) {
 	log := r.Context().Value(ctxKeyLog{}).(logrus.FieldLogger)
-	log.Debug("view user cart")
+	log.Debug("view user proposal")
 	currencies, err := fe.getCurrencies(r.Context())
 	if err != nil {
 		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve currencies"), http.StatusInternalServerError)
 		return
 	}
-	cart, err := fe.getCart(r.Context(), sessionID(r))
+	proposal, err := fe.getProposal(r.Context(), sessionID(r))
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve cart"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "could not retrieve proposal"), http.StatusInternalServerError)
 		return
 	}
 
 	// ignores the error retrieving recommendations since it is not critical
-	recommendations, err := fe.getRecommendations(r.Context(), sessionID(r), cartIDs(cart))
+	recommendations, err := fe.getRecommendations(r.Context(), sessionID(r), proposalIDs(proposal))
 	if err != nil {
-		log.WithField("error", err).Warn("failed to get product recommendations")
+		log.WithField("error", err).Warn("failed to get fund recommendations")
 	}
 
-	shippingCost, err := fe.getShippingQuote(r.Context(), cart, currentCurrency(r))
+	fee, err := fe.getDealingFee(r.Context(), proposal, currentCurrency(r))
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "failed to get shipping quote"), http.StatusInternalServerError)
+		renderHTTPError(log, r, w, errors.Wrap(err, "failed to get the dealing fee"), http.StatusInternalServerError)
 		return
 	}
 
-	type cartItemView struct {
-		Item     *pb.Product
-		Quantity int32
-		Price    *pb.Money
+	type proposalItemView struct {
+		Item   *pb.Fund
+		Shares int32
+		Nav    *pb.Money
+		Amount *pb.Money
 	}
-	items := make([]cartItemView, len(cart))
-	totalPrice := pb.Money{CurrencyCode: currentCurrency(r)}
-	for i, item := range cart {
-		p, err := fe.getProduct(r.Context(), item.GetProductId())
+	items := make([]proposalItemView, len(proposal))
+	holdings := make([]holding, len(proposal))
+	invested := pb.Money{CurrencyCode: currentCurrency(r)}
+	for i, item := range proposal {
+		p, err := fe.getFund(r.Context(), item.GetFundId())
 		if err != nil {
-			renderHTTPError(log, r, w, errors.Wrapf(err, "could not retrieve product #%s", item.GetProductId()), http.StatusInternalServerError)
+			renderHTTPError(log, r, w, errors.Wrapf(err, "could not retrieve fund %s", item.GetFundId()), http.StatusInternalServerError)
 			return
 		}
-		price, err := fe.convertCurrency(r.Context(), p.GetPriceUsd(), currentCurrency(r))
+		nav, err := fe.convertCurrency(r.Context(), p.GetNavUsd(), currentCurrency(r))
 		if err != nil {
-			renderHTTPError(log, r, w, errors.Wrapf(err, "could not convert currency for product #%s", item.GetProductId()), http.StatusInternalServerError)
+			renderHTTPError(log, r, w, errors.Wrapf(err, "could not convert currency for fund %s", item.GetFundId()), http.StatusInternalServerError)
 			return
 		}
 
-		multPrice := money.MultiplySlow(*price, uint32(item.GetQuantity()))
-		items[i] = cartItemView{
-			Item:     p,
-			Quantity: item.GetQuantity(),
-			Price:    &multPrice}
-		totalPrice = money.Must(money.Sum(totalPrice, multPrice))
+		amount := money.MultiplySlow(*nav, uint32(item.GetShares()))
+		items[i] = proposalItemView{
+			Item:   p,
+			Shares: item.GetShares(),
+			Nav:    nav,
+			Amount: &amount}
+		holdings[i] = holding{fund: p, amount: toFloat(&amount)}
+		invested = money.Must(money.Sum(invested, amount))
 	}
-	totalPrice = money.Must(money.Sum(totalPrice, *shippingCost))
-	year := time.Now().Year()
+	total := money.Must(money.Sum(invested, *fee))
 
-	if err := templates.ExecuteTemplate(w, "cart", injectCommonTemplateData(r, map[string]interface{}{
-		"currencies":       currencies,
-		"recommendations":  recommendations,
-		"cart_size":        cartSize(cart),
-		"shipping_cost":    shippingCost,
-		"show_currency":    true,
-		"total_cost":       totalPrice,
-		"items":            items,
-		"expiration_years": []int{year, year + 1, year + 2, year + 3, year + 4},
+	if err := templates.ExecuteTemplate(w, "proposal", injectCommonTemplateData(r, map[string]interface{}{
+		"currencies":      currencies,
+		"recommendations": recommendations,
+		"proposal_size":   proposalSize(proposal),
+		"dealing_fee":     fee,
+		"show_currency":   true,
+		"invested":        invested,
+		"total_cost":      total,
+		"items":           items,
+		"profile":         profileOf(holdings),
 	})); err != nil {
 		log.Println(err)
 	}
@@ -328,37 +340,38 @@ func (fe *frontendServer) placeOrderHandler(w http.ResponseWriter, r *http.Reque
 		city          = r.FormValue("city")
 		state         = r.FormValue("state")
 		country       = r.FormValue("country")
-		ccNumber      = r.FormValue("credit_card_number")
-		ccMonth, _    = strconv.ParseInt(r.FormValue("credit_card_expiration_month"), 10, 32)
-		ccYear, _     = strconv.ParseInt(r.FormValue("credit_card_expiration_year"), 10, 32)
-		ccCVV, _      = strconv.ParseInt(r.FormValue("credit_card_cvv"), 10, 32)
+		accountHolder = r.FormValue("account_holder")
+		routingNumber = r.FormValue("routing_number")
+		accountNumber = r.FormValue("account_number")
+		accountType   = r.FormValue("account_type")
 	)
 
 	payload := validator.PlaceOrderPayload{
-		Email:         email,
-		StreetAddress: streetAddress,
-		ZipCode:       zipCode,
-		City:          city,
-		State:         state,
-		Country:       country,
-		CcNumber:      ccNumber,
-		CcMonth:       ccMonth,
-		CcYear:        ccYear,
-		CcCVV:         ccCVV,
+		Email:            email,
+		StreetAddress:    streetAddress,
+		ZipCode:          zipCode,
+		City:             city,
+		State:            state,
+		Country:          country,
+		AccountHolder:    accountHolder,
+		RoutingNumber:    routingNumber,
+		AccountNumber:    accountNumber,
+		AccountType:      accountType,
+		RiskAcknowledged: r.FormValue("risk_acknowledged") == "yes",
 	}
 	if err := payload.Validate(); err != nil {
 		renderHTTPError(log, r, w, validator.ValidationErrorResponse(err), http.StatusUnprocessableEntity)
 		return
 	}
 
-	order, err := pb.NewCheckoutServiceClient(fe.checkoutSvcConn).
+	order, err := pb.NewInvestmentServiceClient(fe.investmentSvcConn).
 		PlaceOrder(r.Context(), &pb.PlaceOrderRequest{
 			Email: payload.Email,
-			CreditCard: &pb.CreditCardInfo{
-				CreditCardNumber:          payload.CcNumber,
-				CreditCardExpirationMonth: int32(payload.CcMonth),
-				CreditCardExpirationYear:  int32(payload.CcYear),
-				CreditCardCvv:             int32(payload.CcCVV)},
+			BankAccount: &pb.BankAccount{
+				AccountHolder: payload.AccountHolder,
+				RoutingNumber: payload.RoutingNumber,
+				AccountNumber: payload.AccountNumber,
+				AccountType:   payload.AccountType},
 			UserId:       sessionID(r),
 			UserCurrency: currentCurrency(r),
 			Address: &pb.Address{
@@ -369,18 +382,22 @@ func (fe *frontendServer) placeOrderHandler(w http.ResponseWriter, r *http.Reque
 				Country:       payload.Country},
 		})
 	if err != nil {
-		renderHTTPError(log, r, w, errors.Wrap(err, "failed to complete the order"), http.StatusInternalServerError)
+		code := http.StatusInternalServerError
+		switch status.Code(err) {
+		case codes.InvalidArgument, codes.FailedPrecondition:
+			code = http.StatusUnprocessableEntity // the client can correct it
+		}
+		renderHTTPError(log, r, w, errors.Wrap(err, "failed to complete the order"), code)
 		return
 	}
 	log.WithField("order", order.GetOrder().GetOrderId()).Info("order placed")
 
-	order.GetOrder().GetItems()
 	recommendations, _ := fe.getRecommendations(r.Context(), sessionID(r), nil)
 
-	totalPaid := *order.GetOrder().GetShippingCost()
+	totalPaid := *order.GetOrder().GetDealingFee()
 	for _, v := range order.GetOrder().GetItems() {
-		multPrice := money.MultiplySlow(*v.GetCost(), uint32(v.GetItem().GetQuantity()))
-		totalPaid = money.Must(money.Sum(totalPaid, multPrice))
+		amount := money.MultiplySlow(*v.GetNav(), uint32(v.GetItem().GetShares()))
+		totalPaid = money.Must(money.Sum(totalPaid, amount))
 	}
 
 	currencies, err := fe.getCurrencies(r.Context())
@@ -423,17 +440,17 @@ func (fe *frontendServer) logoutHandler(w http.ResponseWriter, r *http.Request) 
 		c.MaxAge = -1
 		http.SetCookie(w, c)
 	}
-	w.Header().Set("Location", baseUrl + "/")
+	w.Header().Set("Location", baseUrl+"/")
 	w.WriteHeader(http.StatusFound)
 }
 
-func (fe *frontendServer) getProductByID(w http.ResponseWriter, r *http.Request) {
+func (fe *frontendServer) getFundByID(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["ids"]
 	if id == "" {
 		return
 	}
 
-	p, err := fe.getProduct(r.Context(), id)
+	p, err := fe.getFund(r.Context(), id)
 	if err != nil {
 		return
 	}
@@ -461,7 +478,7 @@ func (fe *frontendServer) chatBotHandler(w http.ResponseWriter, r *http.Request)
 
 	var response LLMResponse
 
-	url := "http://" + fe.shoppingAssistantSvcAddr
+	url := "http://" + fe.advisorAssistantSvcAddr
 	req, err := http.NewRequest(http.MethodPost, url, r.Body)
 	if err != nil {
 		renderHTTPError(log, r, w, errors.Wrap(err, "failed to create request"), http.StatusInternalServerError)
@@ -522,15 +539,15 @@ func (fe *frontendServer) setCurrencyHandler(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusFound)
 }
 
-// chooseAd queries for advertisements available and randomly chooses one, if
-// available. It ignores the error retrieving the ad since it is not critical.
-func (fe *frontendServer) chooseAd(ctx context.Context, ctxKeys []string, log logrus.FieldLogger) *pb.Ad {
-	ads, err := fe.getAd(ctx, ctxKeys)
-	if err != nil {
-		log.WithField("error", err).Warn("failed to retrieve ads")
+// chooseInsight queries for market insights and randomly chooses one, if
+// available. It ignores the error retrieving it since it is not critical.
+func (fe *frontendServer) chooseInsight(ctx context.Context, ctxKeys []string, log logrus.FieldLogger) *pb.Insight {
+	insights, err := fe.getInsights(ctx, ctxKeys)
+	if err != nil || len(insights) == 0 {
+		log.WithField("error", err).Warn("failed to retrieve insights")
 		return nil
 	}
-	return ads[rand.Intn(len(ads))]
+	return insights[rand.Intn(len(insights))]
 }
 
 func renderHTTPError(log logrus.FieldLogger, r *http.Request, w http.ResponseWriter, err error, code int) {
@@ -555,7 +572,7 @@ func injectCommonTemplateData(r *http.Request, payload map[string]interface{}) m
 		"user_currency":     currentCurrency(r),
 		"platform_css":      plat.css,
 		"platform_name":     plat.provider,
-		"is_cymbal_brand":   isCymbalBrand,
+		"brand_name":        brandName,
 		"assistant_enabled": assistantEnabled,
 		"deploymentDetails": deploymentDetailsMap,
 		"frontendMessage":   frontendMessage,
@@ -586,26 +603,26 @@ func sessionID(r *http.Request) string {
 	return ""
 }
 
-func cartIDs(c []*pb.CartItem) []string {
+func proposalIDs(c []*pb.ProposalItem) []string {
 	out := make([]string, len(c))
 	for i, v := range c {
-		out[i] = v.GetProductId()
+		out[i] = v.GetFundId()
 	}
 	return out
 }
 
-// get total # of items in cart
-func cartSize(c []*pb.CartItem) int {
-	cartSize := 0
-	for _, item := range c {
-		cartSize += int(item.GetQuantity())
-	}
-	return cartSize
+// proposalSize is the number of different funds in the proposal.
+func proposalSize(c []*pb.ProposalItem) int {
+	return len(c)
 }
 
+// renderMoney writes an amount with its currency symbol and thousands separators.
 func renderMoney(money pb.Money) string {
-	currencyLogo := renderCurrencyLogo(money.GetCurrencyCode())
-	return fmt.Sprintf("%s%d.%02d", currencyLogo, money.GetUnits(), money.GetNanos()/10000000)
+	units := strconv.FormatInt(money.GetUnits(), 10)
+	for i := len(units) - 3; i > 0; i -= 3 {
+		units = units[:i] + "," + units[i:]
+	}
+	return fmt.Sprintf("%s%s.%02d", renderCurrencyLogo(money.GetCurrencyCode()), units, money.GetNanos()/10000000)
 }
 
 func renderCurrencyLogo(currencyCode string) string {

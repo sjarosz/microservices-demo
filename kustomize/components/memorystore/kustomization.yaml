@@ -15,12 +15,12 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
-# cartservice - replace REDIS_ADDR to target new Memorystore (redis) instance
+# proposalservice - replace REDIS_ADDR to target new Memorystore (redis) instance
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: cartservice
+      name: proposalservice
     spec:
       template:
         spec:
@@ -29,17 +29,17 @@ patches:
               env:
               - name: REDIS_ADDR
                 value: "REDIS_CONNECTION_STRING"
-# redis - remove the redis-cart Deployment
+# redis - remove the redis-proposal Deployment
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: redis-cart
+      name: redis-proposal
     $patch: delete
-# redis - remove the redis-cart Service
+# redis - remove the redis-proposal Service
 - patch: |-
     apiVersion: v1
     kind: Service
     metadata:
-      name: redis-cart
+      name: redis-proposal
     $patch: delete

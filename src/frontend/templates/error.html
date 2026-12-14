@@ -15,26 +15,18 @@
 -->
 
 {{ define "error" }}
-    {{ template "header" . }}
-    <div {{ with $.platform_css }} class="{{.}}" {{ end }}>
-        <span class="platform-flag">
-          {{$.platform_name}}
-        </span>
-      </div>
-    <main role="main">
-        <div class="py-5">
-            <div class="container bg-light py-3 px-lg-5 py-lg-5">
-                <h1>Uh, oh!</h1>
-                <p>Something has failed. Below are some details for debugging.</p>
-
-                <p><strong>HTTP Status:</strong> {{.status_code}} {{.status}}</p>
-                <pre class="border border-danger p-3"
-                    style="white-space: pre-wrap; word-break: keep-all;">
-                    {{- .error -}}
-                </pre>
-            </div>
-        </div>
-    </main>
-
-    {{ template "footer" . }}
-    {{ end }}
+{{ template "header" . }}
+<main>
+    <section class="wrap empty">
+        <h1>{{ if eq .status_code 422 }}Check your details{{ else }}Something went wrong{{ end }}</h1>
+        <p>{{ if eq .status_code 422 }}We couldn't accept what was entered. Go back, correct it and try again. Nothing was invested.{{ else }}We couldn't load this page. Try again in a moment.{{ end }}</p>
+        <a class="button" href="{{ $.baseUrl }}/proposal">Go to your proposal</a>
+        <details>
+            <summary>Technical details</summary>
+            <p>HTTP {{ .status_code }} {{ .status }}</p>
+            <pre>{{ .error }}</pre>
+        </details>
+    </section>
+</main>
+{{ template "footer" . }}
+{{ end }}

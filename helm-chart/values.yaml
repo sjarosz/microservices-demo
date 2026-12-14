@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Default values for onlineboutique.
+# Default values for cymbalinvestments.
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
 images:
-  repository: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo
+  repository: cymbal-investments
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
 
@@ -26,8 +26,8 @@ serviceAccounts:
   create: true
   # Annotations to add to the service accounts.
   annotations: {}
-  # Annotations to add only for the cartservice app. This allows to follow the least privilege principle where only cartservice needs to connect to external database for example via Workload Identity.
-  annotationsOnlyForCartservice: false
+  # Annotations to add only for the proposalservice app. This allows to follow the least privilege principle where only proposalservice needs to connect to external database for example via Workload Identity.
+  annotationsOnlyForProposalservice: false
 
 networkPolicies:
   # Specifies if the NetworkPolicies are created or not. If true, one fine granular NetworkPolicy per app is created.
@@ -59,9 +59,9 @@ seccompProfile:
 securityContext:
   enable: true
 
-adService:
+insightService:
   create: true
-  name: adservice
+  name: insightservice
   resources:
     requests:
       cpu: 200m
@@ -70,9 +70,9 @@ adService:
       cpu: 300m
       memory: 300Mi
 
-cartService:
+proposalService:
   create: true
-  name: cartservice
+  name: proposalservice
   resources:
     requests:
       cpu: 200m
@@ -81,9 +81,9 @@ cartService:
       cpu: 300m
       memory: 256Mi
 
-checkoutService:
+investmentService:
   create: true
-  name: checkoutservice
+  name: investmentservice
   resources:
     requests:
       cpu: 100m
@@ -103,9 +103,9 @@ currencyService:
       cpu: 200m
       memory: 256Mi
 
-emailService:
+notificationService:
   create: true
-  name: emailservice
+  name: notificationservice
   resources:
     requests:
       cpu: 100m
@@ -118,7 +118,7 @@ frontend:
   create: true
   name: frontend
   externalService: true
-  cymbalBranding: false
+  brandName: "Cymbal Investments"
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
   platform: local
   singleSharedSession: false
@@ -151,9 +151,9 @@ loadGenerator:
       cpu: 500m
       memory: 512Mi
 
-paymentService:
+fundingService:
   create: true
-  name: paymentservice
+  name: fundingservice
   resources:
     requests:
       cpu: 100m
@@ -162,10 +162,10 @@ paymentService:
       cpu: 200m
       memory: 256Mi
 
-productCatalogService:
+fundCatalogService:
   create: true
-  name: productcatalogservice
-  # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
+  name: fundcatalogservice
+  # Specifies an extra latency to any request on fundcatalogservice, by default no extra latency.
   extraLatency: ""
   resources:
     requests:
@@ -186,9 +186,9 @@ recommendationService:
       cpu: 200m
       memory: 450Mi
 
-shippingService:
+settlementService:
   create: true
-  name: shippingservice
+  name: settlementservice
   resources:
     requests:
       cpu: 100m
@@ -197,13 +197,13 @@ shippingService:
       cpu: 200m
       memory: 128Mi
 
-cartDatabase:
-  # Specifies the type of the cartservice's database, could be either redis or spanner.
+proposalDatabase:
+  # Specifies the type of the proposalservice's database, could be either redis or spanner.
   type: redis
-  connectionString: "redis-cart:6379"
+  connectionString: "redis-proposal:6379"
   inClusterRedis:
     create: true
-    name: redis-cart
+    name: redis-proposal
     # Uses the public redis image from Docker Hub, otherwise will use the images.repository.
     publicRepository: true
   externalRedisTlsOrigination:
@@ -215,6 +215,6 @@ cartDatabase:
 
 # @TODO: This service is not currently available in Helm.
 # https://github.com/GoogleCloudPlatform/microservices-demo/tree/main/kustomize/components/shopping-assistant
-shoppingAssistantService:
+advisorAssistantService:
   create: false
-  name: shoppingassistantservice
+  name: advisorassistantservice

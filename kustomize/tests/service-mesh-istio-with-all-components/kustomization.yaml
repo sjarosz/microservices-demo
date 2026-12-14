@@ -17,7 +17,7 @@ kind: Kustomization
 resources:
 - ../../base
 components:
-- ../../components/cymbal-branding
+- ../../components/brand-name
 - ../../components/google-cloud-operations
 - ../../components/network-policies
 - ../../components/service-mesh-istio

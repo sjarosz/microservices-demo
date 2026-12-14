@@ -17,13 +17,13 @@ kind: Component
 resources:
   - otel-collector.yaml
 patches:
-# adservice - not yet implemented
-# checkoutservice - tracing, profiler
+# insightservice - not yet implemented
+# investmentservice - tracing, profiler
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: checkoutservice
+      name: investmentservice
     spec:
       template:
         spec:
@@ -33,7 +33,7 @@ patches:
               - name: COLLECTOR_SERVICE_ADDR
                 value: "opentelemetrycollector:4317"
               - name: OTEL_SERVICE_NAME
-                value: "checkoutservice"
+                value: "investmentservice"
               - name: ENABLE_TRACING
                 value: "1"
               - name: ENABLE_PROFILER
@@ -58,12 +58,12 @@ patches:
                 value: "1"
               - name: DISABLE_PROFILER
                 $patch: delete
-# emailservice - tracing, profiler
+# notificationservice - tracing, profiler
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: emailservice
+      name: notificationservice
     spec:
       template:
         spec:
@@ -73,7 +73,7 @@ patches:
               - name: COLLECTOR_SERVICE_ADDR
                 value: "opentelemetrycollector:4317"
               - name: OTEL_SERVICE_NAME
-                value: "emailservice"
+                value: "notificationservice"
               - name: ENABLE_TRACING
                 value: "1"
               - name: DISABLE_PROFILER
@@ -98,12 +98,12 @@ patches:
                 value: "frontend"
               - name: ENABLE_PROFILER
                 value: "1"
-# paymentservice - tracing, profiler
+# fundingservice - tracing, profiler
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: paymentservice
+      name: fundingservice
     spec:
       template:
         spec:
@@ -113,17 +113,17 @@ patches:
               - name: COLLECTOR_SERVICE_ADDR
                 value: "opentelemetrycollector:4317"
               - name: OTEL_SERVICE_NAME
-                value: "paymentservice"
+                value: "fundingservice"
               - name: ENABLE_TRACING
                 value: "1"
               - name: DISABLE_PROFILER
                 $patch: delete
-# productcatalogservice - tracing, profiler
+# fundcatalogservice - tracing, profiler
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: productcatalogservice
+      name: fundcatalogservice
     spec:
       template:
         spec:
@@ -133,7 +133,7 @@ patches:
               - name: COLLECTOR_SERVICE_ADDR
                 value: "opentelemetrycollector:4317"
               - name: OTEL_SERVICE_NAME
-                value: "productcatalogservice"
+                value: "fundcatalogservice"
               - name: ENABLE_TRACING
                 value: "1"
               - name: DISABLE_PROFILER
@@ -158,12 +158,12 @@ patches:
                 value: "1"
               - name: DISABLE_PROFILER
                 $patch: delete
-# shippingservice - stats, tracing, profiler
+# settlementservice - stats, tracing, profiler
 - patch: |-
     apiVersion: apps/v1
     kind: Deployment
     metadata:
-      name: shippingservice
+      name: settlementservice
     spec:
       template:
         spec:

@@ -1,6 +1,6 @@
-# Integrate Online Boutique with AlloyDB
+# Integrate Cymbal Investments with AlloyDB
 
-By default the `cartservice` stores its data in an in-cluster Redis database. 
+By default the `proposalservice` stores its data in an in-cluster Redis database. 
 Using a fully managed database service outside your GKE cluster (such as [AlloyDB](https://cloud.google.com/alloydb)) could bring more resiliency and more security.
 
 Note that because of AlloyDB's current connectivity, you'll need to run all this from a VM with
@@ -19,19 +19,19 @@ PROJECT_ID=<project_id>
 REGION=<region>
 USE_GKE_GCLOUD_AUTH_PLUGIN=True
 ALLOYDB_NETWORK=default
-ALLOYDB_SERVICE_NAME=onlineboutique-network-range
-ALLOYDB_CLUSTER_NAME=onlineboutique-cluster
-ALLOYDB_INSTANCE_NAME=onlineboutique-instance
+ALLOYDB_SERVICE_NAME=cymbalinvestments-network-range
+ALLOYDB_CLUSTER_NAME=cymbalinvestments-cluster
+ALLOYDB_INSTANCE_NAME=cymbalinvestments-instance
 
 # **Note:** Primary and Read IP will need to be set after you create the instance. The command to set this in the shell is included below, but it would also be a good idea to run the command, and manually set the IP address in the .bashrc
 ALLOYDB_PRIMARY_IP=<ip set below after instance created>
 ALLOYDB_READ_IP=<ip set below after instance created>
 
-ALLOYDB_DATABASE_NAME=carts
-ALLOYDB_TABLE_NAME=cart_items
+ALLOYDB_DATABASE_NAME=proposals
+ALLOYDB_TABLE_NAME=proposal_items
 ALLOYDB_USER_GSA_NAME=alloydb-user-sa
 ALLOYDB_USER_GSA_ID=${ALLOYDB_USER_GSA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com
-CARTSERVICE_KSA_NAME=cartservice
+PROPOSALSERVICE_KSA_NAME=proposalservice
 ALLOYDB_SECRET_NAME=alloydb-secret
 
 # PGPASSWORD needs to be set in order to run the psql from the CLI easily. The value for this
@@ -54,7 +54,7 @@ gcloud compute addresses create ${ALLOYDB_SERVICE_NAME} \
     --global \
     --purpose=VPC_PEERING \
     --prefix-length=16 \
-    --description="Online Boutique Private Services" \
+    --description="Cymbal Investments Private Services" \
     --network=${ALLOYDB_NETWORK}
 
 gcloud services vpc-peerings connect \
@@ -87,17 +87,17 @@ ALLOYDB_PRIMARY_IP=gcloud alloydb instances list --region=${REGION} --cluster=${
 ALLOYDB_READ_IP=gcloud alloydb instances list --region=${REGION} --cluster=${ALLOYDB_CLUSTER_NAME} --filter="INSTANCE_TYPE:READ_POOL" --format=flattened | sed -nE "s/ipAddress:\s*(.*)/\1/p"
 
 psql -h ${ALLOYDB_PRIMARY_IP} -U postgres -c "CREATE DATABASE ${ALLOYDB_DATABASE_NAME}"
-psql -h ${ALLOYDB_PRIMARY_IP} -U postgres -d ${ALLOYDB_DATABASE_NAME} -c "CREATE TABLE ${ALLOYDB_TABLE_NAME} (userId text, productId text, quantity int, PRIMARY KEY(userId, productId))"
-psql -h ${ALLOYDB_PRIMARY_IP} -U postgres -d ${ALLOYDB_DATABASE_NAME} -c "CREATE INDEX cartItemsByUserId ON ${ALLOYDB_TABLE_NAME}(userId)"
+psql -h ${ALLOYDB_PRIMARY_IP} -U postgres -d ${ALLOYDB_DATABASE_NAME} -c "CREATE TABLE ${ALLOYDB_TABLE_NAME} (userId text, fundId text, quantity int, PRIMARY KEY(userId, fundId))"
+psql -h ${ALLOYDB_PRIMARY_IP} -U postgres -d ${ALLOYDB_DATABASE_NAME} -c "CREATE INDEX proposalItemsByUserId ON ${ALLOYDB_TABLE_NAME}(userId)"
 ```
 
 _Note: It can take more than 20 minutes for the AlloyDB instances to be created._
 
-## Grant the `cartservice`'s service account access to the AlloyDB database
+## Grant the `proposalservice`'s service account access to the AlloyDB database
 
 **Important note:** Your GKE cluster should have [Workload Identity enabled](https://cloud.google.com/kubernetes-engine/docs/how-to/workload-identity#enable).
 
-As a good practice, let's create a dedicated least privilege Google Service Account to allow the `cartservice` to communicate with the AlloyDB database and grab the database password from the Secret manager.:
+As a good practice, let's create a dedicated least privilege Google Service Account to allow the `proposalservice` to communicate with the AlloyDB database and grab the database password from the Secret manager.:
 ```bash
 gcloud iam service-accounts create ${ALLOYDB_USER_GSA_NAME} \
     --display-name=${ALLOYDB_USER_GSA_NAME}
@@ -106,19 +106,19 @@ gcloud projects add-iam-policy-binding ${PROJECT_ID} --member=serviceAccount:${A
 gcloud projects add-iam-policy-binding ${PROJECT_ID} --member=serviceAccount:${ALLOYDB_USER_GSA_ID} --role=roles/secretmanager.secretAccessor
 
 gcloud iam service-accounts add-iam-policy-binding ${ALLOYDB_USER_GSA_ID} \
-    --member "serviceAccount:${PROJECT_ID}.svc.id.goog[default/${CARTSERVICE_KSA_NAME}]" \
+    --member "serviceAccount:${PROJECT_ID}.svc.id.goog[default/${PROPOSALSERVICE_KSA_NAME}]" \
     --role roles/iam.workloadIdentityUser
 ```
 
-## Deploy Online Boutique connected to an AlloyDB database
+## Deploy Cymbal Investments connected to an AlloyDB database
 
-To automate the deployment of Online Boutique integrated with AlloyDB you can leverage the following variation with [Kustomize](../..).
+To automate the deployment of Cymbal Investments integrated with AlloyDB you can leverage the following variation with [Kustomize](../..).
 
 From the `kustomize/` folder at the root level of this repository, execute these commands:
 ```bash
 kustomize edit add component components/alloydb
 ```
-_**Note:** this Kustomize component will also remove the `redis-cart` `Deployment` and `Service` not used anymore._
+_**Note:** this Kustomize component will also remove the `redis-proposal` `Deployment` and `Service` not used anymore._
 
 This will update the `kustomize/kustomization.yaml` file which could be similar to:
 ```yaml
