@@ -17,9 +17,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
 from .aic import ExchangeRefused, Exchanger
-from .config import ACCOUNT_AUDIENCE, TOKEN_PATH, SCOPE_CONTACT_WRITE, SCOPE_PROFILE_READ, env
+from .config import WORKLOAD_ISSUER, WORKLOAD_TOKEN_FILE, ACCOUNT_AUDIENCE, TOKEN_PATH, SCOPE_CONTACT_WRITE, SCOPE_PROFILE_READ, env
 from .mcpauth import BearerMiddleware, need, who
-from .tokens import Token, Verifier
+from .tokens import Workload, Token, Verifier
+from . import trace
 
 log = logging.getLogger("mcp-account")
 
@@ -38,8 +39,11 @@ class Directory:
     async def _headers(self, token: Token) -> dict:
         try:
             idm = await self.exchanger.exchange(token.raw, None, ["fr:idm:*"])
+            trace.emit("exchange", by="mcp-account", audience="IDM", scope="fr:idm:*", cached=getattr(self.exchanger, "last_cached", False),
+                       received=trace.claims(token.raw), token=trace.claims(idm))
         except ExchangeRefused as e:
             log.error("token exchange for IDM refused: %s", e)
+            trace.emit("exchange", by="mcp-account", audience="IDM", error=str(e))
             raise ToolError("Cymbal can't reach the client's profile right now. Try again in a minute.") from e
         return {"authorization": "Bearer " + idm, "accept-api-version": "resource=1.0"}
 
@@ -48,6 +52,7 @@ class Directory:
                                 headers=await self._headers(token), timeout=15)
         if r.status_code == 404:
             raise ToolError("Cymbal has no profile for this client.")
+        trace.emit("idm", frm="mcp-account", to="idm", op="read", status=r.status_code, client=token.sub)
         r.raise_for_status()
         record = r.json()
         return {label: record[attr] for attr, label in PROFILE.items() if record.get(attr)}
@@ -57,7 +62,11 @@ class Directory:
         r = await self.http.patch(self.base + token.sub, json=patch, headers=await self._headers(token), timeout=15)
         if r.status_code in (400, 403):
             failed = {PROFILE.get(f.get("property", ""), "value") for f in r.json().get("detail", {}).get("failedPolicyRequirements", [])}
+            trace.emit("idm", frm="mcp-account", to="idm", op="patch " + ",".join(changes), status=r.status_code,
+                       client=token.sub)
             raise ToolError("Nothing was saved: the " + (" and ".join(sorted(failed)) or "change") + " isn't valid.")
+        trace.emit("idm", frm="mcp-account", to="idm", op="patch " + ",".join(changes), status=r.status_code,
+                   client=token.sub)
         r.raise_for_status()
 
 
@@ -99,5 +108,6 @@ def main():
                           env("ACCOUNT_MCP_CLIENT_ID"), env("ACCOUNT_MCP_CLIENT_SECRET"), http)
     mcp = build(Directory(env("AIC_PLATFORM_URL"), exchanger, http))
     app = mcp.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0")
-    app = BearerMiddleware(app, Verifier(env("AIC_ISSUER"), ACCOUNT_AUDIENCE), "mcp-account")
+    app = BearerMiddleware(app, Verifier(env("AIC_ISSUER"), ACCOUNT_AUDIENCE), "mcp-account",
+                           Workload(WORKLOAD_TOKEN_FILE, WORKLOAD_ISSUER))
     uvicorn.run(app, host="0.0.0.0", port=int(env("PORT", "8080")), log_level="warning")

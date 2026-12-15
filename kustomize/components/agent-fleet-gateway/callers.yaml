@@ -1,0 +1,246 @@
+# Copyright 2022 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+spec:
+  template:
+    spec:
+      serviceAccountName: bff-caller
+      containers:
+      - name: server
+        env:
+        - name: GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: GATEWAY_URL
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER
+        - name: WORKLOAD_TOKEN_FILE
+          value: /var/run/secrets/gateway/token
+        volumeMounts:
+        - name: gateway-token
+          mountPath: /var/run/secrets/gateway
+          readOnly: true
+      volumes:
+      - name: gateway-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: https://gateway.invalid/bff-caller
+              expirationSeconds: 3600
+              path: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-concierge
+spec:
+  template:
+    spec:
+      serviceAccountName: concierge-caller
+      containers:
+      - name: server
+        env:
+        - name: GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: GATEWAY_URL
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER
+        - name: WORKLOAD_TOKEN_FILE
+          value: /var/run/secrets/gateway/token
+        - name: ACCOUNT_AGENT_URL
+          value: "$(GATEWAY_URL)/cymbal-account-agent/"
+        - name: MARKETS_AGENT_URL
+          value: "$(GATEWAY_URL)/cymbal-markets-agent/"
+        - name: TRADING_AGENT_URL
+          value: "$(GATEWAY_URL)/cymbal-trading-agent/"
+        - name: A2A_URL
+          value: "$(GATEWAY_URL)/cymbal-concierge/"
+        volumeMounts:
+        - name: gateway-token
+          mountPath: /var/run/secrets/gateway
+          readOnly: true
+      volumes:
+      - name: gateway-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: https://gateway.invalid/concierge-caller
+              expirationSeconds: 3600
+              path: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-account
+spec:
+  template:
+    spec:
+      serviceAccountName: account-agent-caller
+      containers:
+      - name: server
+        env:
+        - name: GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: GATEWAY_URL
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER
+        - name: WORKLOAD_TOKEN_FILE
+          value: /var/run/secrets/gateway/token
+        - name: MCP_URL
+          value: "$(GATEWAY_URL)/cymbal-mcp-account/mcp"
+        - name: A2A_URL
+          value: "$(GATEWAY_URL)/cymbal-account-agent/"
+        volumeMounts:
+        - name: gateway-token
+          mountPath: /var/run/secrets/gateway
+          readOnly: true
+      volumes:
+      - name: gateway-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: https://gateway.invalid/account-agent-caller
+              expirationSeconds: 3600
+              path: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-markets
+spec:
+  template:
+    spec:
+      serviceAccountName: markets-agent-caller
+      containers:
+      - name: server
+        env:
+        - name: GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: GATEWAY_URL
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER
+        - name: WORKLOAD_TOKEN_FILE
+          value: /var/run/secrets/gateway/token
+        - name: MCP_URL
+          value: "$(GATEWAY_URL)/cymbal-mcp-invest/mcp"
+        - name: A2A_URL
+          value: "$(GATEWAY_URL)/cymbal-markets-agent/"
+        volumeMounts:
+        - name: gateway-token
+          mountPath: /var/run/secrets/gateway
+          readOnly: true
+      volumes:
+      - name: gateway-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: https://gateway.invalid/markets-agent-caller
+              expirationSeconds: 3600
+              path: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-trading
+spec:
+  template:
+    spec:
+      serviceAccountName: trading-agent-caller
+      containers:
+      - name: server
+        env:
+        - name: GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: GATEWAY_URL
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER
+        - name: WORKLOAD_TOKEN_FILE
+          value: /var/run/secrets/gateway/token
+        - name: MCP_URL
+          value: "$(GATEWAY_URL)/cymbal-mcp-invest/mcp"
+        - name: A2A_URL
+          value: "$(GATEWAY_URL)/cymbal-trading-agent/"
+        volumeMounts:
+        - name: gateway-token
+          mountPath: /var/run/secrets/gateway
+          readOnly: true
+      volumes:
+      - name: gateway-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: https://gateway.invalid/trading-agent-caller
+              expirationSeconds: 3600
+              path: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-account
+spec:
+  template:
+    spec:
+      containers:
+      - name: server
+        env:
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-invest
+spec:
+  template:
+    spec:
+      containers:
+      - name: server
+        env:
+        - name: WORKLOAD_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: WORKLOAD_ISSUER

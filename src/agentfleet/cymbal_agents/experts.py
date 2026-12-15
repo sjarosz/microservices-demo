@@ -8,7 +8,7 @@ scope the client hasn't approved, the expert ends its task as auth-required and 
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 import httpx2
@@ -17,15 +17,18 @@ from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.tasks import TaskUpdater
 from a2a.types.a2a_pb2 import Part
 from mcp import Client
+from mcp.shared.exceptions import MCPError
 from mcp.client.streamable_http import streamable_http_client
 
 from .a2a_common import card, serve, skill
 from .claude import Agent
 from .aic import ExchangeRefused, Exchanger
+from .approvals import ApprovalTransport, explain, held
 from .config import (ACCOUNT_AGENT_AUDIENCE, ACCOUNT_AUDIENCE, INVEST_AUDIENCE, TOKEN_PATH,
-                     TRADING_AGENT_AUDIENCE, env)
+                     TRADING_AGENT_AUDIENCE, WORKLOAD_ISSUER, WORKLOAD_TOKEN_FILE, env)
 from .mcpauth import SIGN_IN_REQUIRED
-from .tokens import InvalidToken, Verifier, bearer
+from .tokens import InvalidToken, Verifier, Workload, bearer
+from . import trace
 
 log = logging.getLogger("expert")
 
@@ -63,6 +66,9 @@ place it as an order.
 - After prepare_order, report the funds, shares, total, dealing fee and the confirmation code. Nothing is bought yet.
 - Call place_order only when the request says the client has confirmed that exact order, and gives its confirmation
   code. Never place an order otherwise. If the code isn't valid now, prepare the order again and report it.
+- If place_order says APPROVAL_REQUIRED, the order waits for Cymbal's staff to approve it: report that, with the
+  approval's ID, and that nothing was bought yet. When asked again to place the same confirmed order, call
+  place_order again with the same code: once approved, it goes through.
 """,
 }
 
@@ -101,7 +107,10 @@ class Role:
     verifier: Verifier | None = None      # None: the expert works signed out (markets)
     exchanger: Exchanger | None = None
     mcp_audience: str = ""
+    workload: Workload = field(default_factory=Workload)  # its own token, for MCP calls without a client's
 
+
+MCP_OF = {"account": "mcp-account", "markets": "mcp-invest", "trading": "mcp-invest"}
 
 # Who each specialist is to AIC: the audience of its own tokens, and its MCP server's.
 AUDIENCES = {"account": (ACCOUNT_AGENT_AUDIENCE, ACCOUNT_AUDIENCE), "trading": (TRADING_AGENT_AUDIENCE, INVEST_AUDIENCE)}
@@ -115,12 +124,17 @@ class Expert(AgentExecutor):
         task = context.current_task or new_task_from_user_message(context.message)
         await event_queue.enqueue_event(task)
         updater = TaskUpdater(event_queue, task.id, task.context_id)
+        trace.conversation.set(task.context_id)
         token = await self.mcp_token(bearer(context.call_context.state.get("headers", {})))
         needs: set[str] = set()
         allowed = TOOLS[self.role.name]
 
+        token = token or self.role.workload.token()
         headers = {"authorization": "Bearer " + token} if token else {}
-        async with httpx2.AsyncClient(headers=headers, timeout=60) as http:
+        if trace.ON:
+            headers["x-cymbal-conversation"] = task.context_id   # so the MCP server's trace joins this conversation
+        tok = trace.claims(token)
+        async with httpx2.AsyncClient(headers=headers, timeout=60, transport=ApprovalTransport()) as http:
             async with Client(streamable_http_client(self.role.mcp_url, http_client=http)) as mcp:
                 listed = await mcp.list_tools()
                 tools = [{"name": t.name, "description": t.description or t.name, "input_schema": t.input_schema}
@@ -129,11 +143,22 @@ class Expert(AgentExecutor):
                 async def call(name: str, args: dict) -> tuple[str, bool]:
                     if name not in allowed:
                         return "There is no such tool.", True
-                    r = await mcp.call_tool(name, args)
+                    try:
+                        r = await mcp.call_tool(name, args)
+                    except MCPError as e:
+                        data = held(e.error.data)
+                        log.info("%s: %s %s", self.role.name, name, "held for approval" if data else f"refused: {e}")
+                        trace.emit("tool", frm=self.role.name, to=MCP_OF[self.role.name], tool=name, args=args,
+                                   token=tok, state="held" if data else "refused",
+                                   approval=(data or {}).get("instruction_id"), error=None if data else e.error.message)
+                        return (explain(data) if data else f"Cymbal's gateway refused this call: {e.error.message}"), True
                     text = "\n".join(getattr(c, "text", "") for c in r.content).strip()
                     if r.is_error and (m := SCOPE.search(text)):
                         needs.add(m.group(1))
                     log.info("%s: %s %s", self.role.name, name, "failed" if r.is_error else "done")
+                    trace.emit("tool", frm=self.role.name, to=MCP_OF[self.role.name], tool=name, args=args, token=tok,
+                               state=("needs " + m.group(1)) if r.is_error and (m := SCOPE.search(text))
+                               else "failed" if r.is_error else "done", reply=text[:300])
                     return text, bool(r.is_error)
 
                 turn = await self.role.agent.run([{"role": "user", "content": context.get_user_input()}], tools, call)
@@ -149,17 +174,21 @@ class Expert(AgentExecutor):
         """The token for this expert's MCP server: the concierge's token for this expert, exchanged in AIC. With none,
         or one that fails, the expert works signed out, and a tool that needs the account says so."""
         role = self.role
-        if not raw or not role.verifier or not role.exchanger:
-            return ""
+        if not raw or not role.verifier or not role.exchanger or role.workload.agent(raw):
+            return ""     # signed out, or the concierge's own token: also signed out
         try:
             token = await role.verifier.verify(raw)
         except InvalidToken as e:
             log.info("%s: token refused: %s", role.name, e)
             return ""
         try:
-            return await role.exchanger.exchange(raw, role.mcp_audience, sorted(token.scopes))
+            out = await role.exchanger.exchange(raw, role.mcp_audience, sorted(token.scopes))
+            trace.emit("exchange", by=role.name, audience=role.mcp_audience, scope=" ".join(sorted(token.scopes)),
+                       cached=getattr(role.exchanger, "last_cached", False), received=trace.claims(raw), token=trace.claims(out))
+            return out
         except ExchangeRefused as e:
             log.error("%s: token exchange refused: %s", role.name, e)
+            trace.emit("exchange", by=role.name, audience=role.mcp_audience, error=str(e))
             return ""
 
     async def cancel(self, context: RequestContext, event_queue) -> None:
@@ -170,7 +199,8 @@ def main(name: str) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     title, description, skills = CARDS[name]
     effort = "medium" if name == "trading" else "low"
-    role = Role(name, env("MCP_URL"), Agent(name, PROMPTS[name].strip(), effort))
+    role = Role(name, env("MCP_URL"), Agent(name, PROMPTS[name].strip(), effort),
+                workload=Workload(WORKLOAD_TOKEN_FILE, WORKLOAD_ISSUER))
     if name in AUDIENCES:
         own, mcp = AUDIENCES[name]
         role.verifier = Verifier(env("AIC_ISSUER"), own)

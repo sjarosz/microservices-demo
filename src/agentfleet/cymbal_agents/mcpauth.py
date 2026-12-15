@@ -1,7 +1,8 @@
 """Who is calling an MCP server: the client a token was exchanged for, or no one.
 
-A request may come without a token: tools that need no account work signed out. A token that is sent must be valid
-and issued for this server. Each tool then asks for the scope it needs with need().
+A request may come without a token: tools that need no account work signed out. So may one with an agent's own
+workload token, which the Privilege gateway verified and which names no client. A client's token must be valid and
+issued for this server. Each tool then asks for the scope it needs with need().
 """
 
 import contextvars
@@ -10,7 +11,8 @@ import logging
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from .tokens import InvalidToken, Token, Verifier, bearer
+from .tokens import InvalidToken, Token, Verifier, Workload, bearer
+from . import trace
 
 log = logging.getLogger(__name__)
 
@@ -31,8 +33,8 @@ def need(scope: str) -> Token:
 class BearerMiddleware:
     """ASGI middleware: checks the bearer token, if any, and makes it the caller for the rest of the request."""
 
-    def __init__(self, app, verifier: Verifier, name: str):
-        self.app, self.verifier, self.name = app, verifier, name
+    def __init__(self, app, verifier: Verifier, name: str, workload: Workload | None = None):
+        self.app, self.verifier, self.name, self.workload = app, verifier, name, workload or Workload()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -40,6 +42,8 @@ class BearerMiddleware:
         headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
         raw = bearer(headers)
         token = None
+        if raw and self.workload.agent(raw):
+            raw = ""      # an agent's own token: signed out
         if raw:
             try:
                 token = await self.verifier.verify(raw)
@@ -50,11 +54,12 @@ class BearerMiddleware:
                     (b"content-type", b"application/json"), (b"www-authenticate", b'Bearer error="invalid_token"')]})
                 await send({"type": "http.response.body", "body": body})
                 return
-        reset = caller.set(token)
+        reset, conv = caller.set(token), trace.conversation.set(headers.get("x-cymbal-conversation", "")[:80])
         try:
             await self.app(scope, receive, send)
         finally:
             caller.reset(reset)
+            trace.conversation.reset(conv)
 
 
 def who(token: Token | None) -> str:

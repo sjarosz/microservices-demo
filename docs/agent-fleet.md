@@ -136,3 +136,10 @@ Tests: `python -m pytest src/agentfleet/tests`.
 - **One replica per role.** The concierge's memory isn't shared, so it can't scale out yet.
 - **Changing contact details needs `contact:write`.** A client who approved only `profile:read` is asked again.
 - **The fleet calls the Anthropic API.** What the client says, and what the tools return, goes to Claude.
+
+## Through the Privilege gateway
+
+With the `agent-fleet-gateway` component, every hop above goes through a PingOne Privilege gateway. The gateway
+decides which agent may reach which agent or tool, and holds orders for approval. AIC still decides what an agent may
+do for the client. [privilege-gateway.md](privilege-gateway.md) describes each Privilege object and how it ties back
+to AIC. `tools/fleetview` shows a conversation live, with each token issued along the way.

@@ -31,6 +31,7 @@ class Exchanger:
         self.auth = (client_id, client_secret)
         self.http = http
         self.cache: dict[str, tuple[str, float]] = {}
+        self.last_cached = False
 
     async def _post(self, form: dict[str, str]) -> dict:
         r = await self.http.post(self.token_url, data=form, auth=self.auth, timeout=15)
@@ -43,7 +44,9 @@ class Exchanger:
         key = hashlib.sha256(f"{subject_token}\x00{audience or ''}\x00{' '.join(sorted(scopes))}".encode()).hexdigest()
         hit = self.cache.get(key)
         if hit and hit[1] > time.time() + 30:
+            self.last_cached = True
             return hit[0]
+        self.last_cached = False
         form = {
             "grant_type": TOKEN_EXCHANGE,
             "subject_token": subject_token, "subject_token_type": ACCESS_TOKEN_TYPE,

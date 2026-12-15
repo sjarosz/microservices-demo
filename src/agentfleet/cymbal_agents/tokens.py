@@ -58,6 +58,36 @@ class Verifier:
         return await asyncio.to_thread(self._check, raw)
 
 
+class Workload:
+    """This agent's own token, for calls it makes without a client's: a Kubernetes service-account token for the
+    Privilege gateway, which verifies it. It names the agent, never a client, so whoever receives one treats the call
+    as signed out. The kubelet renews the file, so it is read on every call.
+    """
+
+    def __init__(self, path: str = "", issuer: str = ""):
+        self.path, self.issuer = path, issuer
+
+    def token(self) -> str:
+        if not self.path:
+            return ""
+        try:
+            with open(self.path) as f:
+                return f.read().strip()
+        except OSError as e:
+            log.warning("no workload token: %s", e)
+            return ""
+
+    def agent(self, raw: str) -> str:
+        """If this is a workload token, the service account it names (as claimed; it grants nothing), else ''."""
+        if not raw or not self.issuer:
+            return ""
+        try:
+            claims = jwt.decode(raw, options={"verify_signature": False})
+        except jwt.PyJWTError:
+            return ""
+        return str(claims.get("sub", "")) if claims.get("iss") == self.issuer else ""
+
+
 def bearer(headers: dict[str, str]) -> str:
     """The bearer token in these headers (names in lower case), or ''."""
     value = headers.get("authorization", "")

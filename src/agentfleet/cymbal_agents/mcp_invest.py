@@ -21,9 +21,10 @@ from mcp_types import ToolAnnotations
 import demo_pb2
 import demo_pb2_grpc
 
-from .config import INVEST_AUDIENCE, SCOPE_ORDERS_WRITE, env
+from .config import WORKLOAD_ISSUER, WORKLOAD_TOKEN_FILE, INVEST_AUDIENCE, SCOPE_ORDERS_WRITE, env
 from .mcpauth import BearerMiddleware, caller, need, who
-from .tokens import Verifier
+from .tokens import Workload, Verifier
+from . import trace
 
 log = logging.getLogger("mcp-invest")
 
@@ -150,6 +151,7 @@ def build(services: Services) -> MCPServer:
         token = need(SCOPE_ORDERS_WRITE)
         items, total, fee = await proposal_of(token.sub)
         log.info("get_proposal %s", who(token))
+        trace.emit("core", frm="mcp-invest", to="core", op="get proposal", client=token.sub)
         return json.dumps({"items": items, "value_usd": total, "dealing_fee_usd": fee,
                            "total_usd": round(total + fee, 2)})
 
@@ -163,6 +165,7 @@ def build(services: Services) -> MCPServer:
         await s.proposal.AddItem(demo_pb2.AddItemRequest(user_id=token.sub,
                                                          item=demo_pb2.ProposalItem(fund_id=f.id, shares=shares)))
         log.info("add_to_proposal %s", who(token))
+        trace.emit("core", frm="mcp-invest", to="core", op="add to proposal", client=token.sub)
         return f"Added {shares} shares of {f.name} ({f.ticker}) to the proposal."
 
     @mcp.tool(annotations=CHANGE)
@@ -171,6 +174,7 @@ def build(services: Services) -> MCPServer:
         token = need(SCOPE_ORDERS_WRITE)
         await s.proposal.EmptyProposal(demo_pb2.EmptyProposalRequest(user_id=token.sub))
         log.info("clear_proposal %s", who(token))
+        trace.emit("core", frm="mcp-invest", to="core", op="clear proposal", client=token.sub)
         return "The proposal is empty."
 
     @mcp.tool(annotations=READ)
@@ -191,6 +195,7 @@ def build(services: Services) -> MCPServer:
         for c in [c for c, p in pending.items() if p["expires"] < time.time()]:
             del pending[c]
         log.info("prepare_order %s", who(token))
+        trace.emit("core", frm="mcp-invest", to="core", op="prepare order", client=token.sub)
         return json.dumps({"items": items, "value_usd": total, "dealing_fee_usd": fee,
                            "total_usd": round(total + fee, 2), "paid_from": "the client's funding account on file",
                            "confirmation_code": code, "expires_in_minutes": CONFIRM_TTL // 60})
@@ -211,6 +216,7 @@ def build(services: Services) -> MCPServer:
             user_id=token.sub, user_currency="USD", address=p["address"], email=p["email"], bank_account=DEMO_ACCOUNT))
         o = r.order
         log.info("place_order %s order=%s", who(token), o.order_id)
+        trace.emit("core", frm="mcp-invest", to="core", op="place order", order=o.order_id, client=token.sub)
         return json.dumps({"order_id": o.order_id, "settlement_reference": o.settlement_reference,
                            "settlement_date": o.settlement_date, "dealing_fee_usd": dollars(o.dealing_fee),
                            "confirmation_sent_to": p["email"]})
@@ -222,5 +228,6 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     mcp = build(Services())
     app = mcp.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0")
-    app = BearerMiddleware(app, Verifier(env("AIC_ISSUER"), INVEST_AUDIENCE), "mcp-invest")
+    app = BearerMiddleware(app, Verifier(env("AIC_ISSUER"), INVEST_AUDIENCE), "mcp-invest",
+                           Workload(WORKLOAD_TOKEN_FILE, WORKLOAD_ISSUER))
     uvicorn.run(app, host="0.0.0.0", port=int(env("PORT", "8080")), log_level="warning")

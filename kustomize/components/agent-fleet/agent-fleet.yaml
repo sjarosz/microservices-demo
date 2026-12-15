@@ -24,6 +24,9 @@ data:
   AIC_PLATFORM_URL: ""
   # The site's public URL: the audience of personal agents' tokens, which the concierge checks.
   SITE_URL: ""
+  # "1" writes the fleet's trace (what was asked, and each token's claims) for tools/fleetview. Off by default: the
+  # trace holds what clients say, which the ordinary log never does.
+  FLEET_TRACE: ""
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -89,6 +92,12 @@ spec:
               key: ACCOUNT_MCP_CLIENT_SECRET
         - name: PORT
           value: "8080"
+        - name: FLEET_TRACE
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: FLEET_TRACE
+              optional: true
         readinessProbe:
           tcpSocket:
             port: 8080
@@ -169,6 +178,12 @@ spec:
           value: "investmentservice:5050"
         - name: PORT
           value: "8080"
+        - name: FLEET_TRACE
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: FLEET_TRACE
+              optional: true
         readinessProbe:
           tcpSocket:
             port: 8080
@@ -267,6 +282,12 @@ spec:
               key: ANTHROPIC_API_KEY
         - name: PORT
           value: "8080"
+        - name: FLEET_TRACE
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: FLEET_TRACE
+              optional: true
         readinessProbe:
           httpGet:
             path: /healthz
@@ -357,6 +378,12 @@ spec:
               key: ANTHROPIC_API_KEY
         - name: PORT
           value: "8080"
+        - name: FLEET_TRACE
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: FLEET_TRACE
+              optional: true
         readinessProbe:
           httpGet:
             path: /healthz
@@ -430,6 +457,12 @@ spec:
               key: ANTHROPIC_API_KEY
         - name: PORT
           value: "8080"
+        - name: FLEET_TRACE
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: FLEET_TRACE
+              optional: true
         readinessProbe:
           httpGet:
             path: /healthz
@@ -520,6 +553,12 @@ spec:
               key: ANTHROPIC_API_KEY
         - name: PORT
           value: "8080"
+        - name: FLEET_TRACE
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: FLEET_TRACE
+              optional: true
         readinessProbe:
           httpGet:
             path: /healthz

@@ -18,6 +18,8 @@ from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
+from .tokens import Workload
+
 log = logging.getLogger(__name__)
 
 
@@ -59,10 +61,12 @@ STATES = {TaskState.TASK_STATE_COMPLETED: "completed", TaskState.TASK_STATE_AUTH
 
 
 class Peer:
-    """Another agent in the fleet, reached over A2A (JSON-RPC)."""
+    """Another agent in the fleet, reached over A2A (JSON-RPC). Without a client's token, this agent sends its own
+    workload token, if it has one: through the Privilege gateway every call needs a token, the card's too."""
 
-    def __init__(self, url: str, http: httpx.AsyncClient | None = None):
+    def __init__(self, url: str, http: httpx.AsyncClient | None = None, workload: Workload | None = None):
         self.url, self.http = url, http  # without one, the peer opens its own on first use, in the running loop
+        self.workload = workload or Workload()
         self.client = None
 
     async def send(self, text: str, context_id: str, message_id: str, token: str = "",
@@ -70,10 +74,13 @@ class Peer:
         if self.client is None:
             self.http = self.http or httpx.AsyncClient(timeout=300)
             factory = ClientFactory(ClientConfig(streaming=False, httpx_client=self.http))
-            self.client = await factory.create_from_url(self.url)
+            own = self.workload.token()
+            self.client = await factory.create_from_url(
+                self.url, resolver_http_kwargs={"headers": {"Authorization": "Bearer " + own}} if own else None)
         msg = Message(message_id=message_id, context_id=context_id, role=Role.ROLE_USER, parts=[Part(text=text)])
         if metadata:
             msg.metadata.update(metadata)
+        token = token or self.workload.token()
         headers = {"Authorization": "Bearer " + token} if token else {}
         reply = Reply("failed", "", "")
         async for r in self.client.send_message(SendMessageRequest(message=msg),

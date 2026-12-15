@@ -31,3 +31,8 @@ SCOPE_ORDERS_WRITE = "orders:write"
 
 # The model every agent in the fleet runs on.
 MODEL = "claude-opus-5-5"
+
+# Each agent's own Kubernetes token for the Privilege gateway, sent when it has no client's token, and the cluster
+# that issues those tokens. Both empty when the fleet doesn't sit behind the gateway.
+WORKLOAD_TOKEN_FILE = optional("WORKLOAD_TOKEN_FILE")
+WORKLOAD_ISSUER = optional("WORKLOAD_ISSUER")

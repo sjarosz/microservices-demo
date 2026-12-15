@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cymbal fleet view</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/view.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>Cymbal fleet view</b><span>a client's intent from their personal agent through the Privilege gateway to Cymbal's agents, with every token on the way · live</span></div>
+</header>
+
+<div class="toolbar glass">
+  <span class="hint">Click a hop for what was asked and the token that went with it. Tokens are never shown, only their claims.</span>
+  <div class="controls">
+    <label>Conversation <select id="conv"><option value="">all</option></select></label>
+    <label class="toggle"><input type="checkbox" id="showGateway"> Gateway detail</label>
+    <label class="toggle"><input type="checkbox" id="showAic"> AIC's copy of exchanges</label>
+    <label class="toggle"><input type="checkbox" id="follow" checked> Follow live</label>
+    <button id="clear" class="btn">Clear</button>
+    <span id="status" class="status">connecting…</span>
+  </div>
+</div>
+
+<main class="traffic">
+  <section class="stage seq glass">
+    <div class="lanes">
+      <div class="lanehead"><span></span>
+        <div><b>Personal agent</b><small>Muse, for the client</small></div>
+        <div><b>Cymbal site</b><small>BFF · Poppy conversations</small></div>
+        <div class="gw"><b>Privilege gateway</b><small>PingOne Privilege · identity, tools, AI Guard</small></div>
+        <div><b>Concierge</b><small>A2A · AIC AI agent</small></div>
+        <div><b>Specialists</b><small>account · markets · trading</small></div>
+        <div><b>MCP servers</b><small>account · invest</small></div>
+        <div><b>AIC</b><small>tokens · token exchange</small></div>
+        <div><b>IDM · core</b><small>client record · orders</small></div>
+      </div>
+      <ol id="rows" class="rows"><li class="empty hint">Waiting for traffic…</li></ol>
+    </div>
+    <div class="legend">
+      <span><i class="sw okl"></i>done / allowed</span><span><i class="sw authl"></i>sign-in needed · held for approval</span>
+      <span><i class="sw denyl"></i>refused</span><span><i class="sw cachedl"></i>token from the cache</span>
+      <span><b class="via">◆</b> passed the Privilege gateway as the identity named</span>
+    </div>
+  </section>
+  <aside class="glass">
+    <h2>Selected hop</h2>
+    <div id="detail" class="detail hint">Click a hop.</div>
+    <h2>Tokens in this conversation</h2>
+    <p class="hint">Each one AIC issued for the next hop only: its audience, scopes and who acts (act).</p>
+    <ol id="tokens" class="tokens"></ol>
+    <h2>Counts</h2>
+    <div id="counts" class="counts"></div>
+  </aside>
+</main>
+<script src="/view.js"></script>
+</body>
+</html>

@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -257,5 +261,29 @@ func TestOnlyOfferedScopesAreAskedFor(t *testing.T) {
 		if got := offeredScopes(in); got != want {
 			t.Errorf("offeredScopes(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestTheBFFSendsItsOwnTokenOnlyWhenTheClientSentNone(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("Authorization"))
+		w.Write([]byte(`{"jsonrpc":"2.0","id":"1","result":{"message":{"messageId":"r","role":"ROLE_AGENT","parts":[{"text":"ok"}]}}}`))
+	}))
+	defer srv.Close()
+	file := filepath.Join(t.TempDir(), "token")
+	os.WriteFile(file, []byte("bff-workload\n"), 0o600)
+	c := newConcierge(srv.URL, file)
+	ctx := context.Background()
+	c.send(ctx, "c1", "m1", "hi", nil, "")
+	c.send(ctx, "c1", "m2", "hi", nil, "client-token")
+	os.WriteFile(file, []byte("renewed"), 0o600)
+	c.send(ctx, "c1", "m3", "hi", nil, "")
+	want := []string{"Bearer bff-workload", "Bearer client-token", "Bearer renewed"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the concierge got %q, want %q", got, want)
+	}
+	if newConcierge(srv.URL, "").ownToken() != "" {
+		t.Error("without a token file the BFF must send no token of its own")
 	}
 }

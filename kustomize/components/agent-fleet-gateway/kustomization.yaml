@@ -1,0 +1,35 @@
+# Copyright 2022 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Routes every hop of the agent fleet through a PingOne Privilege AI gateway: see docs/agent-fleet.md. Use it after
+# the bff and agent-fleet components. Each caller (the BFF, the concierge and the specialists) gets its own service
+# account and a short-lived token for the gateway, which it sends when it has no client's token.
+#
+# The overlay replaces the placeholder https://gateway.invalid with the gateway's URL, in ConfigMap
+# agent-fleet-gateway and in each token's audience (the gateway's URL and the service account's name: the gateway
+# tells callers apart by issuer and audience), and sets WORKLOAD_ISSUER to the cluster's token issuer
+# (kubectl get --raw /.well-known/openid-configuration).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+- gateway.yaml
+patches:
+- path: callers.yaml
+- target:
+    kind: ConfigMap
+    name: bff-config
+  patch: |-
+    - op: replace
+      path: /data/CONCIERGE_URL
+      value: "https://gateway.invalid/cymbal-concierge/"

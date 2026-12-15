@@ -14,14 +14,15 @@ import (
 )
 
 type config struct {
-	publicURL    *url.URL // how browsers reach the BFF
-	frontend     *url.URL
-	issuer       string // as AIC's discovery document spells it
-	clientID     string
-	clientSecret string
-	sessionTTL   time.Duration
-	agents       []string // client_ids of the personal agents the site accepts; none turns them off
-	concierge    string   // the concierge's A2A endpoint, for Poppy conversations; empty offers none
+	publicURL     *url.URL // how browsers reach the BFF
+	frontend      *url.URL
+	issuer        string // as AIC's discovery document spells it
+	clientID      string
+	clientSecret  string
+	sessionTTL    time.Duration
+	agents        []string // client_ids of the personal agents the site accepts; none turns them off
+	concierge     string   // the concierge's A2A endpoint, for Poppy conversations; empty offers none
+	workloadToken string   // a file holding the BFF's own token for the Privilege gateway, sent when a client sends none
 }
 
 type BFF struct {
@@ -51,14 +52,15 @@ func mustURL(key, def string) *url.URL {
 
 func main() {
 	cfg := config{
-		publicURL:    mustURL("PUBLIC_URL", "http://localhost:18090"),
-		frontend:     mustURL("FRONTEND_ADDR", "http://frontend:80"),
-		issuer:       os.Getenv("OIDC_ISSUER"),
-		clientID:     os.Getenv("OIDC_CLIENT_ID"),
-		clientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
-		sessionTTL:   8 * time.Hour,
-		agents:       strings.Fields(os.Getenv("POPPY_AGENTS")),
-		concierge:    os.Getenv("CONCIERGE_URL"),
+		publicURL:     mustURL("PUBLIC_URL", "http://localhost:18090"),
+		frontend:      mustURL("FRONTEND_ADDR", "http://frontend:80"),
+		issuer:        os.Getenv("OIDC_ISSUER"),
+		clientID:      os.Getenv("OIDC_CLIENT_ID"),
+		clientSecret:  os.Getenv("OIDC_CLIENT_SECRET"),
+		sessionTTL:    8 * time.Hour,
+		agents:        strings.Fields(os.Getenv("POPPY_AGENTS")),
+		concierge:     os.Getenv("CONCIERGE_URL"),
+		workloadToken: os.Getenv("WORKLOAD_TOKEN_FILE"),
 	}
 	if !strings.Contains(cfg.issuer, "/oauth2/") || cfg.clientID == "" || cfg.clientSecret == "" {
 		log.Fatal("OIDC_ISSUER (an AIC realm), OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be set")

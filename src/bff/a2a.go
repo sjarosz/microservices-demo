@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -14,17 +15,34 @@ import (
 // The concierge, Cymbal's Company Agent, is an A2A agent (https://a2a-protocol.org, version 1.0, JSON-RPC binding).
 // The BFF sends it each message of a Poppy conversation, with the conversation's ID as the A2A context, and the
 // client's access token, if the agent sent one. The concierge does the rest: see src/agentfleet.
+//
+// When the concierge sits behind the Privilege gateway, every call needs a token. Without a client's, the BFF sends
+// its own: a Kubernetes service-account token for the gateway (WORKLOAD_TOKEN_FILE). It names the BFF, not a client,
+// so the concierge treats the conversation as signed out.
 
 type concierge struct {
-	url  string
-	http *http.Client
+	url       string
+	tokenFile string // the BFF's own token, re-read on every call because the kubelet renews it; empty sends none
+	http      *http.Client
 }
 
-func newConcierge(url string) *concierge {
+func newConcierge(url, tokenFile string) *concierge {
 	if url == "" {
 		return nil
 	}
-	return &concierge{url: url, http: &http.Client{Timeout: 5 * time.Minute}}
+	return &concierge{url: url, tokenFile: tokenFile, http: &http.Client{Timeout: 5 * time.Minute}}
+}
+
+// ownToken is the BFF's workload token, or "" without one.
+func (c *concierge) ownToken() string {
+	if c.tokenFile == "" {
+		return ""
+	}
+	b, err := os.ReadFile(c.tokenFile)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
 }
 
 // conciergeReply is the concierge's answer to one message. Scope names what the client has to approve first, when
@@ -56,6 +74,9 @@ func (c *concierge) send(ctx context.Context, contextID, messageID, text string,
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("A2A-Version", "1.0")
+	if token == "" {
+		token = c.ownToken()
+	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

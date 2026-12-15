@@ -120,7 +120,7 @@ func newAgents(cfg config, store kvStore) *agents {
 	for _, id := range cfg.agents {
 		v.accepted[id] = true
 	}
-	return &agents{public: cfg.publicURL.String(), verify: v, store: store, on: true, concierge: newConcierge(cfg.concierge)}
+	return &agents{public: cfg.publicURL.String(), verify: v, store: store, on: true, concierge: newConcierge(cfg.concierge, cfg.workloadToken)}
 }
 
 func (b *BFF) agentRoutes(mux *http.ServeMux) {
