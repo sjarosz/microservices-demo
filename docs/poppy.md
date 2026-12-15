@@ -36,7 +36,7 @@ Agents that browse the site without these tools stay ordinary visitors.
 - Every sign-in for an agent asks for the password and the phone, even if the client is signed in to the site.
   It doesn't sign the browser in to the site.
 - A tool call needs a token from AIC made for this MCP server, the needed scope, and a request signed by the agent
-  that the token was issued to. A stolen token is worth nothing without the agent's key.
+  that the token was issued to. A stolen token is worth nothing without the agent's key. See [poppy-session.md](poppy-session.md).
 - Changes go through `Cymbal-Contact`, so they get the same checks as Edit profile.
 - The log has the agent, the tool and the outcome. It never has what was read or changed.
 
