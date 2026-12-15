@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -22,12 +23,12 @@ import (
 // See docs/poppy.md. Cymbal names itself as the OAuth issuer, because AIC can't publish the metadata Poppy needs:
 //
 //	GET  /.well-known/poppy.json                      what the site offers agents
-//	GET  /.well-known/oauth-protected-resource[/mcp]  names the issuer
+//	GET  /.well-known/oauth-protected-resource        names the issuer
 //	GET  /.well-known/oauth-authorization-server      the issuer: /oauth/authorize here, the token endpoint in AIC
 //	GET  /oauth/authorize                             an agent asks for access, in the client's own browser
 //	GET  /connect                                     the client signs in with AIC, then decides
 //	POST /connect                                     the decision
-//	POST /mcp                                         what the agent may then do (mcp.go)
+//	/poppy/conversations                              talking with Cymbal's concierge (conversations.go)
 //
 // AIC runs the sign-in and issues, refreshes and revokes the tokens, straight to the agent. The BFF only fetches the
 // authorization code, because AIC would send it back under its own issuer name, which the agent must refuse.
@@ -37,8 +38,9 @@ const (
 	connectTTL  = 10 * time.Minute
 	linkTTL     = 8 * time.Hour // AIC ends its session sooner; the link is worth nothing after that
 
-	scopeRead  = "profile:read"
-	scopeWrite = "contact:write"
+	scopeRead   = "profile:read"
+	scopeWrite  = "contact:write"
+	scopeOrders = "orders:write"
 )
 
 type agentScope struct {
@@ -50,12 +52,62 @@ var agentScopes = []agentScope{
 		"See your name, email, phone and postal address", "none"},
 	{scopeWrite, "Change the client's email or phone. Needed only to make a change they asked for.",
 		"Change your email and phone", "reversible"},
+	{scopeOrders, "Build the client's investment proposal and place orders, each one only after the client confirms it. " +
+		"Needed to invest.", "Build your investment proposal, and place orders you confirm", "irreversible"},
 }
 
 type agents struct {
 	public string // the site's address, and the issuer's name
 	verify *poppyVerifier
 	store  kvStore
+
+	concierge *concierge // nil when no Company Agent is configured
+
+	mu      sync.Mutex
+	on      bool
+	checked time.Time
+}
+
+// switchKey holds "on" or "off" in Redis: Poppy can be turned off and on while the site runs, for a before and after.
+// Without the key it is on. See docs/poppy.md.
+const switchKey = "bff:poppy:switch"
+
+// poppyOn says whether the site offers Poppy now. It asks Redis at most every two seconds, and keeps the last answer
+// if Redis can't be reached.
+func (b *BFF) poppyOn(ctx context.Context) bool {
+	a := b.agents
+	if a == nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if time.Since(a.checked) < 2*time.Second {
+		return a.on
+	}
+	a.checked = time.Now()
+	var v string
+	found, err := a.store.get(ctx, switchKey, &v)
+	if err != nil {
+		log.Printf("agent switch: %v", err)
+		return a.on
+	}
+	on := !found || v != "off"
+	if on != a.on {
+		log.Printf("agent: Poppy is %s", map[bool]string{true: "on", false: "off"}[on])
+	}
+	a.on = on
+	return on
+}
+
+// whenOn serves h while Poppy is on. Otherwise the request goes to the site, as if Poppy had never been there.
+func (b *BFF) whenOn(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !b.poppyOn(r.Context()) {
+			b.page(w, r)
+			return
+		}
+		h(w, r)
+	}
 }
 
 // newAgents returns nil when the site accepts no agents: then none of this is served.
@@ -68,22 +120,21 @@ func newAgents(cfg config, store kvStore) *agents {
 	for _, id := range cfg.agents {
 		v.accepted[id] = true
 	}
-	return &agents{public: cfg.publicURL.String(), verify: v, store: store}
+	return &agents{public: cfg.publicURL.String(), verify: v, store: store, on: true, concierge: newConcierge(cfg.concierge)}
 }
 
 func (b *BFF) agentRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /.well-known/poppy.json", b.poppyDocument)
-	mux.HandleFunc("GET /.well-known/oauth-protected-resource", b.resourceMetadata(b.agents.public))
-	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", b.resourceMetadata(b.agents.mcpURL()))
-	mux.HandleFunc("GET /.well-known/oauth-authorization-server", b.issuerMetadata)
-	mux.HandleFunc("GET /oauth/authorize", b.agentAuthorize)
-	mux.HandleFunc("GET /connect", b.connectPage)
-	mux.HandleFunc("POST /connect", b.connectDecision)
-	mux.HandleFunc("/mcp", b.mcp)
-	mux.HandleFunc("/oauth/", http.NotFound)
+	mux.HandleFunc("GET /.well-known/poppy.json", b.whenOn(b.poppyDocument))
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", b.whenOn(b.resourceMetadata(b.agents.public)))
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", b.whenOn(b.issuerMetadata))
+	mux.HandleFunc("GET /oauth/authorize", b.whenOn(b.agentAuthorize))
+	mux.HandleFunc("GET /connect", b.whenOn(b.connectPage))
+	mux.HandleFunc("POST /connect", b.whenOn(b.connectDecision))
+	mux.HandleFunc("/oauth/", b.whenOn(http.NotFound))
+	if b.agents.concierge != nil {
+		b.conversationRoutes(mux)
+	}
 }
-
-func (a *agents) mcpURL() string { return a.public + "/mcp" }
 
 func scopeNames() []string {
 	names := make([]string, len(agentScopes))
@@ -107,14 +158,21 @@ func (b *BFF) poppyDocument(w http.ResponseWriter, r *http.Request) {
 		scopes[s.name] = s.forAgent
 		hints[s.name] = map[string]any{"changes": s.changes, "personal_data": true}
 	}
-	publicJSON(w, map[string]any{
+	doc := map[string]any{
 		"protocol_version": "1.0",
 		"organization": map[string]any{"name": "Cymbal Investments", "domain": companyDomain(b.cfg.publicURL),
 			"logo_uri": b.agents.public + "/static/icons/BrandMark.svg"},
-		"apis": []any{map[string]any{"type": "mcp", "url": b.agents.mcpURL(),
-			"description": "Read a client's profile, and change their email or phone. Both need the client to sign in and approve."}},
 		"auth": map[string]any{"scopes": scopes, "scope_hints": hints},
-	})
+	}
+	if b.agents.concierge != nil {
+		doc["agent"] = map[string]any{"protocols": []any{map[string]any{"type": "poppy",
+			"endpoint": b.agents.public + conversationsPath,
+			"description": "Cymbal's concierge: the client's profile and contact details, Cymbal's funds and market " +
+				"insights, and investing: building a proposal and placing orders the client confirms."}}}
+	} else {
+		doc["web"] = map[string]any{} // the site itself is all there is
+	}
+	publicJSON(w, doc)
 }
 
 func (b *BFF) resourceMetadata(resource string) http.HandlerFunc {
@@ -144,7 +202,7 @@ func (b *BFF) issuerMetadata(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint_auth_signing_alg_values_supported": []string{"ES256", "PS384"},
 		"authorization_response_iss_parameter_supported":   true,
 		"client_id_metadata_document_supported":            true,
-		"protected_resources":                              []string{b.agents.public, b.agents.mcpURL()},
+		"protected_resources":                              []string{b.agents.public},
 	})
 }
 
@@ -188,7 +246,7 @@ func (b *BFF) connectCookie(id string, maxAge int) *http.Cookie {
 
 // connecting is the request this browser is in the middle of, if any.
 func (b *BFF) connecting(r *http.Request) (string, *connectRequest) {
-	if b.agents == nil {
+	if !b.poppyOn(r.Context()) {
 		return "", nil
 	}
 	c, err := r.Cookie(b.connectCookie("", 0).Name)

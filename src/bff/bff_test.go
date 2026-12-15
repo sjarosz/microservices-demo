@@ -41,6 +41,7 @@ type site struct {
 	consent       url.Values      // the last consent AIC received, with the request it was for
 	saved         string          // the last profile step sent back
 	badEmail      bool
+	concierge     *fakeConcierge
 }
 
 func newSite(t *testing.T) *site {
@@ -140,8 +141,9 @@ func newSite(t *testing.T) *site {
 	s.bff = httptest.NewUnstartedServer(nil)
 	public, _ := url.Parse("http://" + s.bff.Listener.Addr().String())
 	frontURL, _ := url.Parse(front.URL)
+	s.concierge = newFakeConcierge(t)
 	s.b = newBFF(config{publicURL: public, frontend: frontURL, issuer: issuer, clientID: "cymbal-bff", clientSecret: "shh",
-		sessionTTL: time.Hour, agents: []string{testAgent}}, newSessionStore(""), newKVStore(""))
+		sessionTTL: time.Hour, agents: []string{testAgent}, concierge: s.concierge.srv.URL}, newSessionStore(""), newKVStore(""))
 	s.bff.Config.Handler = s.b.routes()
 	s.bff.Start()
 	t.Cleanup(func() { s.bff.Close(); front.Close(); aic.Close() })

@@ -1,0 +1,548 @@
+# Copyright 2022 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-fleet-config
+data:
+  # The AIC tenant: AM's URL (…/am), the realm's issuer exactly as discovery spells it, and the platform URL (for IDM).
+  AIC_AM_URL: ""
+  AIC_ISSUER: ""
+  AIC_PLATFORM_URL: ""
+  # The site's public URL: the audience of personal agents' tokens, which the concierge checks.
+  SITE_URL: ""
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-fleet
+---
+# MCP server: the client's profile, email and phone, through their own IDM token
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-account
+  labels:
+    app: mcp-account
+spec:
+  selector:
+    matchLabels:
+      app: mcp-account
+  template:
+    metadata:
+      labels:
+        app: mcp-account
+    spec:
+      serviceAccountName: agent-fleet
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+      - name: server
+        image: cymbal-investments/agentfleet:0.1.1
+        args: ["mcp-account"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        env:
+        - name: AIC_AM_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_AM_URL
+        - name: AIC_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_ISSUER
+        - name: AIC_PLATFORM_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_PLATFORM_URL
+        - name: ACCOUNT_MCP_CLIENT_ID
+          value: "cymbal-mcp-account-rs"
+        - name: ACCOUNT_MCP_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: agent-fleet-secrets
+              key: ACCOUNT_MCP_CLIENT_SECRET
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-account
+  labels:
+    app: mcp-account
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-account
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+# MCP server: funds, insights, the proposal and orders, over the gRPC services
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-invest
+  labels:
+    app: mcp-invest
+spec:
+  selector:
+    matchLabels:
+      app: mcp-invest
+  template:
+    metadata:
+      labels:
+        app: mcp-invest
+    spec:
+      serviceAccountName: agent-fleet
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+      - name: server
+        image: cymbal-investments/agentfleet:0.1.1
+        args: ["mcp-invest"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        env:
+        - name: AIC_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_ISSUER
+        - name: FUND_CATALOG_SERVICE_ADDR
+          value: "fundcatalogservice:3550"
+        - name: PROPOSAL_SERVICE_ADDR
+          value: "proposalservice:7070"
+        - name: RECOMMENDATION_SERVICE_ADDR
+          value: "recommendationservice:8080"
+        - name: SETTLEMENT_SERVICE_ADDR
+          value: "settlementservice:50051"
+        - name: INSIGHT_SERVICE_ADDR
+          value: "insightservice:9555"
+        - name: INVESTMENT_SERVICE_ADDR
+          value: "investmentservice:5050"
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-invest
+  labels:
+    app: mcp-invest
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-invest
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+# A2A: the concierge, Cymbal's company agent behind Poppy conversations
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-concierge
+  labels:
+    app: agent-concierge
+spec:
+  selector:
+    matchLabels:
+      app: agent-concierge
+  template:
+    metadata:
+      labels:
+        app: agent-concierge
+    spec:
+      serviceAccountName: agent-fleet
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+      - name: server
+        image: cymbal-investments/agentfleet:0.1.1
+        args: ["concierge"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        env:
+        - name: AIC_AM_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_AM_URL
+        - name: AIC_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_ISSUER
+        - name: SITE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: SITE_URL
+        - name: CONCIERGE_CLIENT_ID
+          value: "cymbal-concierge"
+        - name: A2A_URL
+          value: "http://agent-concierge:8080"
+        - name: ACCOUNT_AGENT_URL
+          value: "http://agent-account:8080"
+        - name: MARKETS_AGENT_URL
+          value: "http://agent-markets:8080"
+        - name: TRADING_AGENT_URL
+          value: "http://agent-trading:8080"
+        - name: CONCIERGE_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: agent-fleet-secrets
+              key: CONCIERGE_CLIENT_SECRET
+        - name: ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: anthropic-api-key
+              key: ANTHROPIC_API_KEY
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-concierge
+  labels:
+    app: agent-concierge
+spec:
+  type: ClusterIP
+  selector:
+    app: agent-concierge
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+# A2A: the account specialist
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-account
+  labels:
+    app: agent-account
+spec:
+  selector:
+    matchLabels:
+      app: agent-account
+  template:
+    metadata:
+      labels:
+        app: agent-account
+    spec:
+      serviceAccountName: agent-fleet
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+      - name: server
+        image: cymbal-investments/agentfleet:0.1.1
+        args: ["account"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        env:
+        - name: AIC_AM_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_AM_URL
+        - name: AIC_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_ISSUER
+        - name: AGENT_CLIENT_ID
+          value: "cymbal-account-agent"
+        - name: MCP_URL
+          value: "http://mcp-account:8080/mcp"
+        - name: A2A_URL
+          value: "http://agent-account:8080"
+        - name: AGENT_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: agent-fleet-secrets
+              key: ACCOUNT_AGENT_CLIENT_SECRET
+        - name: ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: anthropic-api-key
+              key: ANTHROPIC_API_KEY
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-account
+  labels:
+    app: agent-account
+spec:
+  type: ClusterIP
+  selector:
+    app: agent-account
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+# A2A: the markets specialist (signed out)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-markets
+  labels:
+    app: agent-markets
+spec:
+  selector:
+    matchLabels:
+      app: agent-markets
+  template:
+    metadata:
+      labels:
+        app: agent-markets
+    spec:
+      serviceAccountName: agent-fleet
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+      - name: server
+        image: cymbal-investments/agentfleet:0.1.1
+        args: ["markets"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        env:
+        - name: MCP_URL
+          value: "http://mcp-invest:8080/mcp"
+        - name: A2A_URL
+          value: "http://agent-markets:8080"
+        - name: ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: anthropic-api-key
+              key: ANTHROPIC_API_KEY
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-markets
+  labels:
+    app: agent-markets
+spec:
+  type: ClusterIP
+  selector:
+    app: agent-markets
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+# A2A: the trading specialist
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-trading
+  labels:
+    app: agent-trading
+spec:
+  selector:
+    matchLabels:
+      app: agent-trading
+  template:
+    metadata:
+      labels:
+        app: agent-trading
+    spec:
+      serviceAccountName: agent-fleet
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+      - name: server
+        image: cymbal-investments/agentfleet:0.1.1
+        args: ["trading"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        ports:
+        - containerPort: 8080
+        env:
+        - name: AIC_AM_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_AM_URL
+        - name: AIC_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_ISSUER
+        - name: AGENT_CLIENT_ID
+          value: "cymbal-trading-agent"
+        - name: MCP_URL
+          value: "http://mcp-invest:8080/mcp"
+        - name: A2A_URL
+          value: "http://agent-trading:8080"
+        - name: AGENT_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: agent-fleet-secrets
+              key: TRADING_AGENT_CLIENT_SECRET
+        - name: ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: anthropic-api-key
+              key: ANTHROPIC_API_KEY
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-trading
+  labels:
+    app: agent-trading
+spec:
+  type: ClusterIP
+  selector:
+    app: agent-trading
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080

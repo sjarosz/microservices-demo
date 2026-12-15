@@ -21,6 +21,7 @@ type config struct {
 	clientSecret string
 	sessionTTL   time.Duration
 	agents       []string // client_ids of the personal agents the site accepts; none turns them off
+	concierge    string   // the concierge's A2A endpoint, for Poppy conversations; empty offers none
 }
 
 type BFF struct {
@@ -30,6 +31,7 @@ type BFF struct {
 	proxy    *httputil.ReverseProxy
 	assets   *pageAssets
 	agents   *agents // nil when the site accepts none
+	convs    conversations
 }
 
 func env(key, def string) string {
@@ -56,6 +58,7 @@ func main() {
 		clientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 		sessionTTL:   8 * time.Hour,
 		agents:       strings.Fields(os.Getenv("POPPY_AGENTS")),
+		concierge:    os.Getenv("CONCIERGE_URL"),
 	}
 	if !strings.Contains(cfg.issuer, "/oauth2/") || cfg.clientID == "" || cfg.clientSecret == "" {
 		log.Fatal("OIDC_ISSUER (an AIC realm), OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be set")

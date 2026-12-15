@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -74,7 +75,7 @@ func (b *BFF) afterFrontend(res *http.Response) error {
 	res.Body.Close()
 	in := res.Request.Context().Value(sessionKeyCtx{})
 	s, _ := in.(*Session)
-	if out, ok := b.decorate(body, s); ok {
+	if out, ok := b.decorate(res.Request.Context(), body, s); ok {
 		body = out
 	}
 	res.Body = io.NopCloser(bytes.NewReader(body))
@@ -84,7 +85,7 @@ func (b *BFF) afterFrontend(res *http.Response) error {
 	return nil
 }
 
-func (b *BFF) decorate(page []byte, s *Session) ([]byte, bool) {
+func (b *BFF) decorate(ctx context.Context, page []byte, s *Session) ([]byte, bool) {
 	doc, err := html.Parse(bytes.NewReader(page))
 	if err != nil {
 		return nil, false
@@ -101,7 +102,7 @@ func (b *BFF) decorate(page []byte, s *Session) ([]byte, bool) {
 		items := el("div", nil,
 			el("button", attrs("type", "button", "data-journey", "Cymbal-Contact"), text("Edit profile")),
 			el("button", attrs("type", "button", "data-journey", "Cymbal-Password"), text("Change password")))
-		if b.agents != nil {
+		if b.poppyOn(ctx) {
 			items.AppendChild(el("button", attrs("type", "button", "data-journey", "Cymbal-PushSetup"), text("Set up phone approval")))
 		}
 		items.AppendChild(el("form", attrs("method", "POST", "action", "/bff/logout"),

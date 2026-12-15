@@ -1,0 +1,8 @@
+anthropic==2.21.0
+mcp==2.3.0
+a2a-sdk[http-server]==1.4.1
+pyjwt[crypto]==2.15.1
+httpx==0.29.0
+uvicorn==0.57.0
+grpcio==1.86.1
+protobuf==7.37.0

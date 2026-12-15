@@ -1,0 +1,33 @@
+# Copyright 2022 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Cymbal's agent fleet behind Poppy conversations: see docs/agent-fleet.md. Use it with the bff component. The
+# overlay supplies:
+#   - Secret agent-fleet-secrets: the AIC client secrets CONCIERGE_CLIENT_SECRET, ACCOUNT_AGENT_CLIENT_SECRET,
+#     TRADING_AGENT_CLIENT_SECRET and ACCOUNT_MCP_CLIENT_SECRET
+#   - Secret anthropic-api-key: ANTHROPIC_API_KEY, for the Claude API
+#   - the values of ConfigMap agent-fleet-config, by patch
+# Nothing in the fleet is reached from outside: the BFF talks to the concierge.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+- agent-fleet.yaml
+patches:
+- target:
+    kind: ConfigMap
+    name: bff-config
+  patch: |-
+    - op: add
+      path: /data/CONCIERGE_URL
+      value: "http://agent-concierge:8080"

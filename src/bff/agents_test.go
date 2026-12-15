@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -65,15 +66,15 @@ func sign(key any, alg jose.SignatureAlgorithm, kid string, headers map[jose.Hea
 	return out
 }
 
-// headers signs one POST to /mcp. change alters the claims before they are signed.
-func (a *fakeAgent) headers(token string, change func(map[string]any)) func(*http.Request) {
+// headers signs one request. change alters the claims before they are signed.
+func (a *fakeAgent) headers(method, path, token string, change func(map[string]any)) func(*http.Request) {
 	jwk := jose.JSONWebKey{Key: a.delegated.Public()}
 	thumb, _ := jwk.Thumbprint(crypto.SHA256)
 	now := time.Now().Unix()
 	dlg := sign(a.root, jose.ES256, "root", map[jose.HeaderKey]any{jose.HeaderType: "poppy-delegation+jwt"},
 		map[string]any{"iss": testAgent, "cnf": map[string]any{"jwk": jwk}, "iat": now, "exp": now + 3600, "jti": "d"})
-	claims := map[string]any{"iss": testAgent, "aud": a.s.bff.URL, "sid": "s1", "sub": "usr_1", "htm": "POST",
-		"htu": a.s.bff.URL + "/mcp", "iat": now, "jti": randomToken()}
+	claims := map[string]any{"iss": testAgent, "aud": a.s.bff.URL, "sid": "s1", "sub": "usr_1", "htm": method,
+		"htu": a.s.bff.URL + strings.SplitN(path, "?", 2)[0], "iat": now, "jti": randomToken()}
 	if token != "" {
 		sum := sha256.Sum256([]byte(token))
 		claims["ath"] = base64.RawURLEncoding.EncodeToString(sum[:])
@@ -95,16 +96,12 @@ func (a *fakeAgent) headers(token string, change func(map[string]any)) func(*htt
 
 // token is what AIC would issue to the agent.
 func (a *fakeAgent) token(change map[string]any) string {
-	claims := map[string]any{"iss": a.s.issuer, "aud": a.s.bff.URL + "/mcp", "sub": "user-1", "client_id": testAgent,
+	claims := map[string]any{"iss": a.s.issuer, "aud": a.s.bff.URL, "sub": "user-1", "client_id": testAgent,
 		"tokenName": "access_token", "scope": []string{scopeRead, scopeWrite}, "exp": time.Now().Add(time.Minute).Unix()}
 	for k, v := range change {
 		claims[k] = v
 	}
 	return sign(a.s.key, jose.RS256, "k", nil, claims)
-}
-
-func call(tool, args string) string {
-	return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tool + `","arguments":` + args + `}}`
 }
 
 func authorizeURL(change map[string]string) string {
@@ -155,10 +152,10 @@ func TestDiscoveryNamesUsAsTheIssuer(t *testing.T) {
 	if m = get("/.well-known/oauth-protected-resource"); m["resource"] != s.bff.URL || m["authorization_servers"].([]any)[0] != s.bff.URL {
 		t.Errorf("domain metadata: %v", m)
 	}
-	if m = get("/.well-known/oauth-protected-resource/mcp"); m["resource"] != s.bff.URL+"/mcp" {
-		t.Errorf("mcp metadata: %v", m)
-	}
-	if m = get("/.well-known/poppy.json"); m["web"] != nil || len(m["auth"].(map[string]any)["scopes"].(map[string]any)) != 2 {
+	m = get("/.well-known/poppy.json")
+	protocols, _ := m["agent"].(map[string]any)["protocols"].([]any)
+	if m["web"] != nil || m["apis"] != nil || len(m["auth"].(map[string]any)["scopes"].(map[string]any)) != 3 || len(protocols) != 1 ||
+		protocols[0].(map[string]any)["endpoint"] != s.bff.URL+conversationsPath || protocols[0].(map[string]any)["type"] != "poppy" {
 		t.Errorf("poppy.json: %v", m)
 	}
 }
@@ -256,75 +253,44 @@ func TestNoConsentNoCode(t *testing.T) {
 	}
 }
 
-func TestToolsNeedTheRightTokenAndAgent(t *testing.T) {
+func TestPoppySwitchesAtRuntime(t *testing.T) {
 	s := newSite(t)
-	a := newFakeAgent(s)
-	get := call("get_profile", "{}")
-	expect := func(name string, status int, challenge, body string, change func(*http.Request)) {
-		t.Helper()
-		res, out := s.do("POST", "/mcp", body, "", change)
-		if got := res.Header.Get("WWW-Authenticate"); res.StatusCode != status || !strings.Contains(got, challenge) {
-			t.Errorf("%s: HTTP %d %q %s", name, res.StatusCode, got, out)
+	newFakeAgent(s)
+	flip := func(v string) {
+		s.b.agents.store.set(context.Background(), switchKey, v, time.Hour)
+		s.b.agents.checked = time.Time{} // don't wait for the next look at Redis
+	}
+	offered := func() bool {
+		_, body := s.do("GET", "/.well-known/poppy.json", "", "")
+		return strings.Contains(body, "protocol_version")
+	}
+	if !offered() {
+		t.Fatal("on without the switch set")
+	}
+	res, _ := s.do("GET", authorizeURL(nil), "", "")
+	cookie := cookieOf(t, res)
+
+	flip("off")
+	if offered() {
+		t.Error("poppy.json is served while off")
+	}
+	for _, p := range []string{"/.well-known/oauth-authorization-server", "/connect", "/oauth/authorize"} {
+		if _, body := s.do("GET", p, "", cookie); !strings.Contains(body, "header-nav") {
+			t.Errorf("%s while off: %s", p, body)
 		}
 	}
-	expect("list signed out", 200, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, a.headers("", nil))
-	expect("no token", 401, `scope="profile:read"`, get, a.headers("", nil))
-	expect("not connected", 401, "invalid_token", get, a.headers(a.token(nil), nil))
+	if _, body := s.do("POST", conversationsPath, `{"id":"m1","message":{"author":{"type":"agent"},"text":"hi"}}`, ""); !strings.Contains(body, "header-nav") {
+		t.Errorf("conversations while off: %s", body)
+	}
+	if res, _ := s.do("POST", step, signInBody(agentSignIn), cookie); res.StatusCode != http.StatusForbidden {
+		t.Errorf("agent sign-in while off: HTTP %d", res.StatusCode)
+	}
 
-	cookie := s.connect()
-	s.do("POST", "/connect", "decision=allow", cookie, form)
-	good := a.token(nil)
-	expect("connected", 200, "", get, a.headers(good, nil))
-	for name, c := range map[string]map[string]any{"another agent's token": {"client_id": "https://muse.example/a.json"},
-		"another service's token": {"aud": "cymbal-bff"}, "an ID token": {"tokenName": "id_token"}, "an expired token": {"exp": 1},
-		"another issuer's token": {"iss": "https://evil.example"}, "another client's token": {"sub": "user-2"}} {
-		expect(name, 401, "invalid_token", get, a.headers(a.token(c), nil))
+	flip("on")
+	if !offered() {
+		t.Error("not back on")
 	}
-	expect("scope not approved", 403, "insufficient_scope", call("update_contact", `{"email":"b@example.com"}`),
-		a.headers(a.token(map[string]any{"scope": "profile:read"}), nil))
-	expect("a token without a signed request", 400, "", get, func(r *http.Request) {
-		r.Header.Del("Origin")
-		r.Header.Set("Authorization", "Bearer "+good)
-	})
-	for name, change := range map[string]func(map[string]any){"a stolen header": func(c map[string]any) { c["ath"] = "x" },
-		"no ath": func(c map[string]any) { delete(c, "ath") }, "another path": func(c map[string]any) { c["htu"] = s.bff.URL + "/" },
-		"an old request": func(c map[string]any) { c["iat"] = 1 }, "addressed elsewhere": func(c map[string]any) { c["aud"] = s.issuer }} {
-		expect(name, 400, "", get, a.headers(good, change))
-	}
-	s.ended = true
-	expect("after the AIC session ended", 401, "invalid_token", get, a.headers(good, nil))
-}
-
-func TestAgentReadsAndChangesTheProfile(t *testing.T) {
-	s := newSite(t)
-	a := newFakeAgent(s)
-	cookie := s.connect()
-	s.do("POST", "/connect", "decision=allow", cookie, form)
-	tok := a.token(nil)
-	_, body := s.do("POST", "/mcp", call("get_profile", "{}"), "", a.headers(tok, nil))
-	if !strings.Contains(body, `ana@example.com`) || !strings.Contains(body, `+1 555 0100`) || s.session != ssoToken {
-		t.Errorf("profile: %s with session %q", body, s.session)
-	}
-	for _, args := range []string{`{}`, `{"email":" "}`, `{"email":5}`} {
-		if _, body = s.do("POST", "/mcp", call("update_contact", args), "", a.headers(tok, nil)); !strings.Contains(body, `"isError":true`) || s.saved != "" {
-			t.Errorf("%s: %s", args, body)
-		}
-	}
-	_, body = s.do("POST", "/mcp", call("update_contact", `{"email":"new@example.com"}`), "", a.headers(tok, nil))
-	if !strings.Contains(body, `"isError":false`) {
-		t.Errorf("change: %s", body)
-	}
-	var sent journeyStep
-	json.Unmarshal([]byte(s.saved), &sent)
-	got := map[string]any{}
-	for _, cb := range sent.Callbacks {
-		got[cb.output("name").(string)] = cb.Input[0]["value"]
-	}
-	if got["mail"] != "new@example.com" || got["telephoneNumber"] != "+1 555 0100" || got["givenName"] != "Ana" {
-		t.Errorf("saved %v: only the email may differ", got)
-	}
-	s.badEmail = true
-	if _, body = s.do("POST", "/mcp", call("update_contact", `{"email":"nope"}`), "", a.headers(tok, nil)); !strings.Contains(body, "email isn't valid") {
-		t.Errorf("a refused email: %s", body)
+	if res, _ := s.do("POST", step, signInBody(agentSignIn), cookie); res.StatusCode != 200 {
+		t.Errorf("the request made before the switch: HTTP %d", res.StatusCode)
 	}
 }

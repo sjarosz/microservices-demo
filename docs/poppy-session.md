@@ -1,6 +1,6 @@
 # Poppy Sessions: the signed header on every agent request
 
-Every request a personal agent such as Muse sends to Cymbal's tools carries a signed `Poppy-Session` header. The
+Every request a personal agent such as Muse sends to Cymbal's conversations carries a signed `Poppy-Session` header. The
 header names the agent, the user and the conversation, and it binds the access token to the agent that holds it.
 A stolen access token is useless on its own: whoever uses it also needs the agent's keys.
 
@@ -13,7 +13,7 @@ See [poppy.md](poppy.md) for the sign-in that gets the agent its access token.
 ## What a request looks like
 
 ```
-POST /mcp
+POST /poppy/conversations/<id>/messages
 Authorization: Bearer <access token issued by AIC>
 Poppy-Version: 1.0
 Poppy-Session: <session JWT, with the delegation inside its header>
@@ -70,7 +70,7 @@ Signed with the session key, new for every request:
   "sid": "9LTzBH1z8qWOwo16tQN_TA",
   "sub": "usr_zfw6VMbbPUbqgVRUY5mEtg",
   "htm": "POST",
-  "htu": "https://<site>/mcp",
+  "htu": "https://<site>/poppy/conversations/<id>/messages",
   "iat": 1797320552,
   "jti": "Eel5FWHW5cxcdhVht2R7nA",
   "ath": "Z1P3Ll-e0JrOBqzfbrTX…"
@@ -92,7 +92,7 @@ Without an access token, `ath` is left out and the request counts as signed out.
 
 ## How Cymbal checks it
 
-In `src/bff/poppyjwt.go` and `src/bff/mcp.go`, following section 5.3:
+In `src/bff/poppyjwt.go` and `src/bff/conversations.go`, following section 5.3:
 
 1. **Known agent.** `iss` must be in `POPPY_AGENTS`. Cymbal fetches only those agents' `agent.json` and keys,
    with SSRF checks and no redirects, and caches them for 10 minutes.
@@ -103,14 +103,15 @@ In `src/bff/poppyjwt.go` and `src/bff/mcp.go`, following section 5.3:
 4. **Claims.** `aud` is Cymbal's issuer. `htm` and `htu` match the request. `iat` is within one minute of
    Cymbal's clock. `sid` has the allowed characters, and `jti` is present.
 5. **Token binding.** With an access token, `ath` must equal the token's hash. Without one, `ath` must be absent.
-6. **The access token itself.** AIC's signature, issuer, audience (`<site>/mcp`, set by the AIC token script),
+6. **The access token itself.** AIC's signature, issuer, audience (`<site>`, set by the AIC token script),
    `tokenName`, scope and expiry. Its `client_id` must equal the session JWT's `iss`.
 7. **The link.** A live record in Redis for this agent and user, made when the client allowed access, which holds
    their AIC session.
 
 Any failure in steps 2 to 5 answers HTTP 400 with `{"error": "invalid_session"}`. Poppy uses 400 rather than 401,
-so OAuth libraries don't throw away a valid token. Token problems answer 401 `invalid_token`, and a missing scope
-403 `insufficient_scope`, with the `WWW-Authenticate` challenge OAuth specifies.
+so OAuth libraries don't throw away a valid token. Token problems answer 401 `invalid_token`, with the `WWW-Authenticate`
+challenge OAuth specifies. A missing scope isn't an error: the conversation carries an authorization event, and
+the read carries the same challenge.
 
 **Replays:** Cymbal doesn't keep a list of `jti` values it has seen. Section 5.3 makes that optional. A replayed
 header is still limited to the same method and URL, within a minute of signing, and with the same token.
@@ -120,7 +121,7 @@ header is still limited to the same method and URL, within a minute of signing, 
 | What is stolen | Result at Cymbal |
 |---|---|
 | The access token alone, for example from a log or a proxy | Refused: no session JWT can be made with a matching `ath` |
-| One complete request: token and header | Works only as the same POST to `/mcp`, within about a minute |
+| One complete request: token and header | Works only as the same request to the same URL, within about a minute |
 | A session key and its delegation | Signed-out requests as that user, until the delegation expires. No account access without a token. |
 | A key the agent publishes in `jwks_uri` | Serious: it can sign delegations and client assertions for every user. The agent removes it from `jwks_uri`, and sites drop it when their caches refresh. |
 
