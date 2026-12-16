@@ -294,3 +294,37 @@ func TestPoppySwitchesAtRuntime(t *testing.T) {
 		t.Errorf("the request made before the switch: HTTP %d", res.StatusCode)
 	}
 }
+
+// A client who signed in here for an agent before steps up on their phone when the agent asks for more access: the
+// journey runs on the AIC session of that sign-in, not from the password page.
+func TestAMoreAccessRequestInTheSameBrowserRunsOnTheKeptSession(t *testing.T) {
+	s := newSite(t)
+	newFakeAgent(s)
+	cookie := s.connect()
+	res, _ := s.do("POST", "/connect", "decision=allow", cookie, form)
+	var browser string
+	for _, c := range res.Cookies() {
+		if strings.HasSuffix(c.Name, "bff_agent_browser") && c.MaxAge > 0 {
+			browser = c.Name + "=" + c.Value
+		}
+	}
+	if browser == "" {
+		t.Fatalf("no browser cookie after connecting: %v", res.Cookies())
+	}
+	res, _ = s.do("GET", authorizeURL(nil), "", "")
+	again := cookieOf(t, res)
+	s.session = ""
+	if res, body := s.do("POST", step+"?authIndexValue="+agentSignIn, "", again+"; "+browser); res.StatusCode != 200 {
+		t.Fatalf("second sign-in: HTTP %d %s", res.StatusCode, body)
+	}
+	if got := s.calls[len(s.calls)-1].URL.RawQuery; s.session != ssoToken || !strings.Contains(got, "ForceAuth=true") {
+		t.Errorf("the journey ran with session %q and %s", s.session, got)
+	}
+	// Another browser, without the cookie, starts from the password.
+	res, _ = s.do("GET", authorizeURL(nil), "", "")
+	s.session = ""
+	s.do("POST", step+"?authIndexValue="+agentSignIn, "", cookieOf(t, res))
+	if got := s.calls[len(s.calls)-1].URL.RawQuery; s.session != "" || strings.Contains(got, "ForceAuth") {
+		t.Errorf("a new browser ran with session %q and %s", s.session, got)
+	}
+}

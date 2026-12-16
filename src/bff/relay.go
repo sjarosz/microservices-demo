@@ -78,6 +78,13 @@ func (b *BFF) authenticate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s, session := b.session(r), ""
+	if kind == forAgent {
+		// This browser signed in for the same agent before: the journey runs on that AIC session and only asks the
+		// phone (a step up), not the password again.
+		if session = b.agentBrowserSession(r, connect.Agent); session != "" && body == nil {
+			q.Set("ForceAuth", "true")
+		}
+	}
 	if kind == forClient {
 		if !s.signedIn() {
 			refuse(w, http.StatusForbidden, "Your session has ended. Sign in again to continue.")
@@ -90,6 +97,12 @@ func (b *BFF) authenticate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code, out, err := b.aic.authenticate(r.Context(), q, body, session)
+	if err == nil && kind == forAgent && session != "" && body == nil && code == http.StatusUnauthorized {
+		// That session has ended: start over with the password.
+		q.Del("ForceAuth")
+		session = ""
+		code, out, err = b.aic.authenticate(r.Context(), q, body, "")
+	}
 	if err != nil {
 		log.Printf("journey %s: %v", name, err)
 		refuse(w, http.StatusBadGateway, "We can't reach sign-in right now. Try again in a minute.")

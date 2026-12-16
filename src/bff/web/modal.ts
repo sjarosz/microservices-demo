@@ -14,7 +14,7 @@ const REGISTER = 'Cymbal-Register';
 const CONTACT = 'Cymbal-Contact';
 const PASSWORD = 'Cymbal-Password';
 const PUSH_SETUP = 'Cymbal-PushSetup'; // enrolls the client's phone
-const AGENT = 'Cymbal-AgentSignIn'; // for a personal agent's request, on the connect page
+const AGENT = 'Cymbal-AgentSignInPassword'; // for a personal agent's request, on the connect page: a password only
 const WELLKNOWN = '/am/oauth2/realms/root/realms/alpha/.well-known/openid-configuration';
 
 const SUBMIT: Record<string, string> = { [SIGN_IN]: 'Sign in', [REGISTER]: 'Open account', [CONTACT]: 'Save', [PASSWORD]: 'Continue',
@@ -34,7 +34,7 @@ const ENDED: Record<string, string> = {
   [CONTACT]: "We couldn't save your details. Try again later.",
   [PASSWORD]: "We couldn't change your password. Try again later.",
   [PUSH_SETUP]: "We couldn't set up your phone. The request may have timed out or been declined.",
-  [AGENT]: "We couldn't sign you in. Your phone must be set up for approvals first: sign in to Cymbal and choose Set up phone approval.",
+  [AGENT]: "We couldn't sign you in. Check your details, or try again later.",
 };
 const AUTOCOMPLETE: Record<string, string> = {
   givenName: 'given-name', sn: 'family-name', mail: 'email', telephoneNumber: 'tel', postalAddress: 'address-line1',

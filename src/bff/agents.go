@@ -34,7 +34,7 @@ import (
 // authorization code, because AIC would send it back under its own issuer name, which the agent must refuse.
 
 const (
-	agentSignIn = "Cymbal-AgentSignIn"
+	agentSignIn = "Cymbal-AgentSignInPassword" // a password only: Cymbal-StepUp asks the phone for each high-risk action
 	connectTTL  = 10 * time.Minute
 	linkTTL     = 8 * time.Hour // AIC ends its session sooner; the link is worth nothing after that
 
@@ -228,6 +228,61 @@ type agentLink struct {
 	AICSession string `json:"aic_session"`
 }
 
+// agentBrowser remembers, for one browser, which client signed in there for which agent. When the agent comes back
+// to this browser for more access, the client steps up on their phone instead of typing the password again.
+type agentBrowser map[string]string // agent (client_id) -> client (sub)
+
+func agentBrowserKey(id string) string { return "bff:agent:browser:" + id }
+
+func (b *BFF) agentBrowserCookie(id string, maxAge int) *http.Cookie {
+	name := "bff_agent_browser"
+	if b.secure() {
+		name = "__Host-bff_agent_browser"
+	}
+	return &http.Cookie{Name: name, Value: id, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: b.secure(),
+		SameSite: http.SameSiteLaxMode}
+}
+
+func (b *BFF) agentBrowserOf(r *http.Request) (string, agentBrowser) {
+	c, err := r.Cookie(b.agentBrowserCookie("", 0).Name)
+	if err != nil || c.Value == "" {
+		return "", nil
+	}
+	var m agentBrowser
+	if found, err := b.agents.store.get(r.Context(), agentBrowserKey(c.Value), &m); err != nil || !found {
+		return "", nil
+	}
+	return c.Value, m
+}
+
+// agentBrowserSession is the AIC session this browser's client signed in with for this agent, if it still lasts.
+func (b *BFF) agentBrowserSession(r *http.Request, agent string) string {
+	_, m := b.agentBrowserOf(r)
+	sub := m[agent]
+	if sub == "" {
+		return ""
+	}
+	var link agentLink
+	if found, err := b.agents.store.get(r.Context(), linkKey(agent, sub), &link); err != nil || !found {
+		return ""
+	}
+	return link.AICSession
+}
+
+// rememberAgentBrowser notes that this client signed in here for this agent.
+func (b *BFF) rememberAgentBrowser(ctx context.Context, w http.ResponseWriter, r *http.Request, agent, sub string) {
+	id, m := b.agentBrowserOf(r)
+	if id == "" {
+		id, m = randomToken(), agentBrowser{}
+	}
+	m[agent] = sub
+	if err := b.agents.store.set(ctx, agentBrowserKey(id), m, linkTTL); err != nil {
+		log.Printf("agent store: %v", err)
+		return
+	}
+	http.SetCookie(w, b.agentBrowserCookie(id, int(linkTTL.Seconds())))
+}
+
 func linkKey(agent, sub string) string {
 	h := sha256.Sum256([]byte(agent + "\x00" + sub))
 	return "bff:agent:link:" + hex.EncodeToString(h[:])
@@ -373,7 +428,7 @@ func (b *BFF) connectDecision(w http.ResponseWriter, r *http.Request) {
 	code, err := b.aic.codeFor(ctx, req)
 	if err == nil {
 		var old agentLink
-		if found, _ := b.agents.store.get(ctx, linkKey(req.Agent, req.Sub), &old); found {
+		if found, _ := b.agents.store.get(ctx, linkKey(req.Agent, req.Sub), &old); found && old.AICSession != req.AICSession {
 			if err := b.aic.signOut(ctx, old.AICSession); err != nil {
 				log.Print(err)
 			}
@@ -386,6 +441,7 @@ func (b *BFF) connectDecision(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, b.agents.backTo(req.Redirect, url.Values{"error": {"server_error"}}, req.State), http.StatusSeeOther)
 		return
 	}
+	b.rememberAgentBrowser(ctx, w, r, req.Agent, req.Sub)
 	log.Printf("agent: %s connected by client=%.8s with %v", req.Agent, req.Sub, req.Scopes)
 	http.Redirect(w, r, b.agents.backTo(req.Redirect, url.Values{"code": {code}}, req.State), http.StatusSeeOther)
 }
@@ -436,8 +492,8 @@ var connectTemplate = template.Must(template.New("connect").Parse(`<!DOCTYPE htm
 {{ else }}<p>Continue only if you just asked {{ .Req.AgentName }} to connect to Cymbal.</p>
 {{ if .Req.Sub }}<p>You're signed in as <strong>{{ .Req.Name }}</strong>. {{ .Req.AgentName }} will be able to:</p>
 <ul>{{ range .Scopes }}<li>{{ . }}</li>{{ end }}</ul>
-<p>It can't see or change your password. Access ends when this sign-in does.</p>
-{{ else }}<p>Sign in and approve the request on your phone. You then choose whether to allow access.</p>{{ end }}
+<p>It can't see or change your password. Changing your email or phone, and each order, also needs your approval on your phone. Access ends when this sign-in does.</p>
+{{ else }}<p>Sign in with your Cymbal password, or, if you signed in here for {{ .Req.AgentName }} before, approve on your phone. You then choose whether to allow access.</p>{{ end }}
 <form method="POST" action="/connect">
 {{ if .Req.Sub }}<button class="button" name="decision" value="allow">Allow</button>
 {{ else }}<button class="button" type="button" data-journey="` + agentSignIn + `" data-open>Sign in</button>{{ end }}

@@ -1,0 +1,197 @@
+{
+  "trees": {
+    "Cymbal-StepUp-Order": {
+      "circlesOfTrust": {},
+      "emailTemplates": {},
+      "innerNodes": {},
+      "nodes": {
+        "03924b81-9e77-5bff-98c9-e7991d81cff7": {
+          "_id": "03924b81-9e77-5bff-98c9-e7991d81cff7",
+          "_outcomes": [
+            {
+              "displayName": "Done",
+              "id": "DONE"
+            },
+            {
+              "displayName": "Exit",
+              "id": "EXITED"
+            }
+          ],
+          "_type": {
+            "_id": "PushWaitNode",
+            "collection": true,
+            "name": "Push Wait Node",
+            "version": "1.0"
+          },
+          "challengeMessage": {
+            "en": "Approve the request on your phone."
+          },
+          "exitMessage": {
+            "en": "Cancel"
+          },
+          "secondsToWait": 3,
+          "waitingMessage": {
+            "en": "Approve the request on your phone."
+          }
+        },
+        "69278e7e-927e-5a98-8b30-379ba946b679": {
+          "_id": "69278e7e-927e-5a98-8b30-379ba946b679",
+          "_outcomes": [
+            {
+              "displayName": "Sent",
+              "id": "SENT"
+            },
+            {
+              "displayName": "Not Registered",
+              "id": "NOT_REGISTERED"
+            }
+          ],
+          "_type": {
+            "_id": "PushAuthenticationSenderNode",
+            "collection": true,
+            "name": "Push Sender",
+            "version": "1.0"
+          },
+          "captureFailure": false,
+          "contextInfo": true,
+          "customPayload": [],
+          "mandatory": true,
+          "messageTimeout": 90000,
+          "pushType": "DEFAULT",
+          "userMessage": {
+            "en": "Approve a Cymbal order?"
+          }
+        },
+        "9ccf8c3b-cb14-5e59-866a-eb57ab93f80d": {
+          "_id": "9ccf8c3b-cb14-5e59-866a-eb57ab93f80d",
+          "_outcomes": [
+            {
+              "displayName": "Success",
+              "id": "TRUE"
+            },
+            {
+              "displayName": "Failure",
+              "id": "FALSE"
+            },
+            {
+              "displayName": "Expired",
+              "id": "EXPIRED"
+            },
+            {
+              "displayName": "Waiting",
+              "id": "WAITING"
+            }
+          ],
+          "_type": {
+            "_id": "PushResultVerifierNode",
+            "collection": true,
+            "name": "Push Result Verifier Node",
+            "version": "1.0"
+          }
+        },
+        "ab45e783-7577-589d-a496-7b6d3011e361": {
+          "_id": "ab45e783-7577-589d-a496-7b6d3011e361",
+          "_outcomes": [
+            {
+              "displayName": "True",
+              "id": "true"
+            },
+            {
+              "displayName": "False",
+              "id": "false"
+            }
+          ],
+          "_type": {
+            "_id": "IdentifyExistingUserNode",
+            "collection": true,
+            "name": "Identify Existing User",
+            "version": "1.0"
+          },
+          "identifier": "userName",
+          "identityAttribute": "_id"
+        }
+      },
+      "saml2Entities": {},
+      "scripts": {},
+      "socialIdentityProviders": {},
+      "themes": [],
+      "tree": {
+        "_id": "Cymbal-StepUp-Order",
+        "description": "Cymbal Investments: a personal agent's order waits for the client's approval on their phone, with no password. Transactional only: Cymbal's MCP servers start it as a back-channel transaction for the client, with their username in the data, and AIC records the answer",
+        "enabled": true,
+        "entryNodeId": "ab45e783-7577-589d-a496-7b6d3011e361",
+        "identityResource": "managed/alpha_user",
+        "innerTreeOnly": false,
+        "mustRun": false,
+        "noSession": true,
+        "nodes": {
+          "03924b81-9e77-5bff-98c9-e7991d81cff7": {
+            "connections": {
+              "DONE": "9ccf8c3b-cb14-5e59-866a-eb57ab93f80d",
+              "EXITED": "e301438c-0bd0-429c-ab0c-66126501069a"
+            },
+            "displayName": "Wait",
+            "nodeType": "PushWaitNode",
+            "version": "1.0",
+            "x": 980,
+            "y": 200
+          },
+          "69278e7e-927e-5a98-8b30-379ba946b679": {
+            "connections": {
+              "NOT_REGISTERED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "SENT": "9ccf8c3b-cb14-5e59-866a-eb57ab93f80d"
+            },
+            "displayName": "Ask on the phone",
+            "nodeType": "PushAuthenticationSenderNode",
+            "version": "1.0",
+            "x": 500,
+            "y": 200
+          },
+          "9ccf8c3b-cb14-5e59-866a-eb57ab93f80d": {
+            "connections": {
+              "EXPIRED": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "FALSE": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "TRUE": "70e691a5-1e33-4ac3-a356-e7b6d60d92e0",
+              "WAITING": "03924b81-9e77-5bff-98c9-e7991d81cff7"
+            },
+            "displayName": "What was the answer",
+            "nodeType": "PushResultVerifierNode",
+            "version": "1.0",
+            "x": 740,
+            "y": 200
+          },
+          "ab45e783-7577-589d-a496-7b6d3011e361": {
+            "connections": {
+              "false": "e301438c-0bd0-429c-ab0c-66126501069a",
+              "true": "69278e7e-927e-5a98-8b30-379ba946b679"
+            },
+            "displayName": "Find the client (by the ID in the transaction data)",
+            "nodeType": "IdentifyExistingUserNode",
+            "version": "1.0",
+            "x": 260,
+            "y": 200
+          }
+        },
+        "staticNodes": {
+          "70e691a5-1e33-4ac3-a356-e7b6d60d92e0": {
+            "x": 1073,
+            "y": 30
+          },
+          "e301438c-0bd0-429c-ab0c-66126501069a": {
+            "x": 761,
+            "y": 401
+          },
+          "startNode": {
+            "x": 50,
+            "y": 25
+          }
+        },
+        "transactionalOnly": true,
+        "uiConfig": {
+          "categories": "[\"Cymbal\"]"
+        }
+      },
+      "variable": {}
+    }
+  }
+}

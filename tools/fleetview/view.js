@@ -157,6 +157,15 @@
       case 'scope':
         return { from: L.mcp, to: L.mcp, label: `${e.tool} needs ${e.scope}`, status: e.ok ? 'ok' : 'missing',
                  tone: e.ok ? 'ok' : 'auth', sub: `${e.at} · ${e.signed_in ? 'token has ' + (e.has || 'no scopes') : 'signed out'}` };
+      case 'stepup': {
+        const words = { asked: 'push sent, waiting for the phone', approved: 'approved on the phone', declined: 'declined or no answer',
+                        expired: 'no answer in time', not_sent: 'couldn\'t send the push (no phone set up?)', unavailable: 'couldn\'t ask the phone',
+                        off: 'step-up off' };
+        return { from: e.outcome === 'asked' ? L.mcp : L.aic, to: e.outcome === 'asked' ? L.aic : L.mcp,
+                 label: `${e.tool}: phone approval`, status: e.outcome,
+                 tone: e.outcome === 'approved' ? 'ok' : e.outcome === 'asked' ? 'auth' : e.outcome === 'off' ? 'info' : 'deny',
+                 sub: [words[e.outcome] || e.outcome, e.journey && 'back-channel transaction · ' + e.journey].filter(Boolean).join(' · ') };
+      }
       case 'reply':
         return { from: L.concierge, to: L.site, label: `“${short(e.reply, 70)}”`, status: e.needs ? 'needs approval' : '',
                  tone: e.needs ? 'auth' : 'ok', sub: e.needs ? 'asks the client to approve ' + e.needs : '' };

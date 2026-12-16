@@ -49,6 +49,8 @@ PROMPTS = {
     "account": COMMON + """
 You are the account specialist. You can read the client's profile (name, email, phone, postal address) and change
 their email or phone. Change only what the request says the client asked to change, and say exactly what was saved.
+update_contact asks the client to approve the change on their phone first. If it says STEP_UP_REFUSED, nothing was
+changed: report why (declined, no answer in time, or no phone set up for approvals) in one sentence.
 """,
     "markets": COMMON + """
 You are the markets specialist. You know Cymbal's funds: what each holds, its risk level (1 lowest to 5 highest),
@@ -70,6 +72,8 @@ place it as an order.
 - If place_order says APPROVAL_REQUIRED, the order waits for Cymbal's staff to approve it: report that, with the
   approval's ID, and that nothing was bought yet. When asked again to place the same confirmed order, call
   place_order again with the same code: once approved, it goes through.
+- place_order then asks the client to approve the order on their phone. If it says STEP_UP_REFUSED, nothing was
+  bought: report why (declined, no answer in time, or no phone set up for approvals) in one sentence.
 """,
 }
 
@@ -141,7 +145,7 @@ class Expert(AgentExecutor):
         if trace.ON:
             headers["x-cymbal-conversation"] = task.context_id   # so the MCP server's trace joins this conversation
         tok = trace.claims(token)
-        async with httpx2.AsyncClient(headers=headers, timeout=60, transport=ApprovalTransport()) as http:
+        async with httpx2.AsyncClient(headers=headers, timeout=150, transport=ApprovalTransport()) as http:
             async with Client(streamable_http_client(self.role.mcp_url, http_client=http)) as mcp:
                 listed = await mcp.list_tools()
                 tools = [{"name": t.name, "description": t.description or t.name, "input_schema": t.input_schema}

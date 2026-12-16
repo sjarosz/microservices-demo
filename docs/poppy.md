@@ -3,7 +3,7 @@
 Branch `cymbal-poppy`. A client can ask their personal agent, such as Muse, to read their Cymbal profile, change
 their email or phone, look at Cymbal's funds, or build a proposal and place an order. The agent talks with Cymbal's
 concierge. When the concierge needs the client's approval, the agent opens Cymbal in the client's browser, where
-they sign in, approve on their phone and allow the access. The agent then gets tokens from AIC. It never sees the
+they sign in with their password and allow the access. The agent then gets tokens from AIC. It never sees the
 password.
 
 This follows the [Personal Agent Protocol](https://personalagentprotocol.org) 1.0 (Poppy). The core app doesn't change.
@@ -18,7 +18,7 @@ agent                         BFF                                     AIC
   │ <── authorization event, and WWW-Authenticate: "sign in for profile:read"
   │ reads the metadata ──────> /.well-known/...: the issuer is this site
   │ opens the browser ───────> /oauth/authorize, then /connect
-  │                              modal: Cymbal-AgentSignIn ─────────> password, push
+  │                              modal: Cymbal-AgentSignInPassword ─> password
   │                              "Connect Muse to your account?" ──> consent, code
   │ <── redirect with code ──    (iss = this site)
   │ code, refresh, revoke ──────────────────────────────────────────> tokens, straight to the agent
@@ -45,7 +45,7 @@ Agents that browse the site without Poppy stay ordinary visitors.
 ## What is checked
 
 - Only the agents in `POPPY_AGENTS` are accepted. No other agent's metadata is fetched.
-- Every sign-in for an agent asks for the password and the phone, even if the client is signed in to the site.
+- Every sign-in for an agent asks for the password, even if the client is signed in to the site.
   It doesn't sign the browser in to the site.
 - Every conversation request is signed by the agent. One that carries a token needs a token from AIC made for this
   site, issued to the agent that signed the request. A stolen token is worth nothing without the agent's key.
@@ -55,11 +55,38 @@ Agents that browse the site without Poppy stay ordinary visitors.
 - From there, AIC decides what each of Cymbal's agents may do with the token. See [agent-fleet.md](agent-fleet.md).
 - The log has the agent and the outcome. It never has what was said, read or changed.
 
+## Approval on the phone for high-risk actions
+
+Signing in for an agent takes only the password. Changing the email or phone, and placing an order, then ask again on
+the client's phone, at the moment the change runs, with no browser and no password:
+
+```
+MCP server                                     AIC
+  │ as cymbal-mcp-stepup (client_credentials, scope back_channel_authentication)
+  │ POST /json/realms/alpha/authenticate/backchannel/initialize ─> a transaction for the client, on
+  │      {type: service, value: Cymbal-StepUp-Contact | -Order,     that action's journey
+  │       subject: the client's username, redirectUrlType: NONE}
+  │ POST /json/realms/alpha/authenticate?authIndexType=transaction&authIndexValue=<id>&noSession=true
+  │      ...the journey finds the client and pushes to their phone; the server answers each wait
+  │ POST .../authenticate/backchannel/info ──────────────────────> COMPLETED, APPROVED (or DENIED)
+  │ only then: saves the change, or places the order
+```
+
+- The journeys are transactional only, so AIC runs them only for a transaction: nobody can start one from a browser
+  to push a client's phone into a session. They make no session either.
+- The server trusts AIC's record of the transaction, for this client, not the journey's reply.
+- Declined, no answer in 90 seconds, or no phone set up: nothing changes, and the agent says why. An order keeps its
+  confirmation code, so the client can approve when asked again.
+- For an order, the Privilege gateway's Cedar rule holds it for Cymbal's trading desk first; the phone comes after.
+- In Kubernetes the Secret `cymbal-stepup` gives the MCP servers `STEPUP_CLIENT_ID` and `STEPUP_CLIENT_SECRET`.
+  Without it they run these actions without asking the phone, and say so in their log.
+
 ## Set up
 
 `<site>` is `PUBLIC_URL`. In the AIC realm:
 
-1. Import `Cymbal-AgentSignIn` and `Cymbal-PushSetup` from `src/bff/journeys`. The realm needs the push service.
+1. Import `Cymbal-AgentSignInPassword`, `Cymbal-PushSetup`, `Cymbal-StepUp-Contact` and `Cymbal-StepUp-Order` from
+   `src/bff/journeys`. The realm needs the push service.
 2. Add an access token modification script that gives personal agents' tokens `aud` = `<site>`.
    [agent-fleet.md](agent-fleet.md) shows what else it does for the fleet.
 3. Add a CIMD profile:
@@ -104,6 +131,6 @@ It was written for the MCP tools the BFF served before the concierge. It doesn't
 
 - **The connection ends with the AIC session.** A refresh token can outlive it, but the concierge then asks for sign-in.
 - **There is no page to disconnect an agent.** The agent can revoke its tokens; the client can't yet from here.
-- **Approval is per connection.** Changing an email or phone, or placing an order, doesn't ask on the phone again.
-  The order needs the client's confirmation in the conversation.
+- **The phone can't show the exact change.** Its push says what kind of action it is, not the new number or the
+  order's total: AIC sets the text per journey.
 - **The first phone needs only a signed-in client.** Replacing a phone needs approval on the old one.

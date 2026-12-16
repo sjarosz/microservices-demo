@@ -90,6 +90,18 @@ spec:
             secretKeyRef:
               name: agent-fleet-secrets
               key: ACCOUNT_MCP_CLIENT_SECRET
+        - name: STEPUP_CLIENT_ID      # the client that starts AIC back-channel transactions; no Secret: step-up off
+          valueFrom:
+            secretKeyRef:
+              name: cymbal-stepup
+              key: STEPUP_CLIENT_ID
+              optional: true
+        - name: STEPUP_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cymbal-stepup
+              key: STEPUP_CLIENT_SECRET
+              optional: true
         - name: PORT
           value: "8080"
         - name: FLEET_TRACE
@@ -159,11 +171,28 @@ spec:
         ports:
         - containerPort: 8080
         env:
+        - name: AIC_AM_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-config
+              key: AIC_AM_URL
         - name: AIC_ISSUER
           valueFrom:
             configMapKeyRef:
               name: agent-fleet-config
               key: AIC_ISSUER
+        - name: STEPUP_CLIENT_ID      # the client that starts AIC back-channel transactions; no Secret: step-up off
+          valueFrom:
+            secretKeyRef:
+              name: cymbal-stepup
+              key: STEPUP_CLIENT_ID
+              optional: true
+        - name: STEPUP_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: cymbal-stepup
+              key: STEPUP_CLIENT_SECRET
+              optional: true
         - name: FUND_CATALOG_SERVICE_ADDR
           value: "fundcatalogservice:3550"
         - name: PROPOSAL_SERVICE_ADDR
