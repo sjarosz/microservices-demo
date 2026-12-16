@@ -224,11 +224,21 @@
     }
     const rows = $('#rows');
     rows.innerHTML = (html.join('') || '<li class="empty hint">Nothing yet. Ask Muse something about Cymbal.</li>')
-      + [...Array(LANES).keys()].map(i => `<div class="lifeline ${i === L.gw ? 'gw' : ''}" style="left:calc(64px + (100% - 64px) * ${(i + 0.5) / LANES})"></div>`).join('');
+;
+    lifelines();
     if ($('#follow').checked) rows.scrollTop = rows.scrollHeight;
     tokens(conv ? list.filter(e => e.ctx === conv) : list.filter(e => e.ctx === [...convs.keys()].pop()));
     counts(list);
     if (selected) detail(list.find(e => e.id === selected));
+  }
+
+  // The lifelines belong to the lanes box, not to the scrolling rows, so they run the full height of the diagram
+  // whatever the scroll position.
+  function lifelines() {
+    const box = $('.lanes'), head = $('.lanehead');
+    if (!box || box.querySelector(':scope > .lifeline')) return;
+    box.insertAdjacentHTML('beforeend', [...Array(LANES).keys()].map(i =>
+      `<div class="lifeline ${i === L.gw ? 'gw' : ''}" style="top:${head.offsetHeight}px;left:calc(64px + (100% - 64px) * ${(i + 0.5) / LANES})"></div>`).join(''));
   }
 
   function claimsHtml(c) {
