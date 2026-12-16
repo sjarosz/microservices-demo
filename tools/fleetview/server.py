@@ -14,6 +14,11 @@ Sources, each followed live after loading the last FLEETVIEW_HISTORY_MIN minutes
   FLEETVIEW_AIC=<frodo connection or AM URL> FLEETVIEW_CONTEXT=<kube context> FLEETVIEW_NAMESPACE=<ns> \
     python3 tools/fleetview/server.py        then open http://localhost:8790
 
+The "why" panel shows the configuration behind each hop (model.py): Poppy's scopes (FLEETVIEW_SITE, the site's
+URL), AIC's AI agents and privileges (FLEETVIEW_AIC), and Privilege's identities, keys, access policies and Cedar
+rules (FLEETVIEW_PRIVILEGE_CURL: a console request saved with "Copy as cURL"; the session lasts about an hour, and
+the last good copy is kept in FLEETVIEW_CACHE). Refresh it from the page.
+
 Other settings: FLEETVIEW_PREFIX (deployments' name prefix, default cymbal-), FLEETVIEW_GATEWAY (the gateway's
 deployment, default agentless-mcpgw; empty: no gateway lane), FLEETVIEW_PORT (8790).
 """
@@ -29,6 +34,8 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import model as config_model
+
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("FLEETVIEW_PORT", "8790"))
 CONTEXT = os.environ.get("FLEETVIEW_CONTEXT", "")
@@ -43,6 +50,17 @@ TS = re.compile(r"^(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*)$")
 BEARER = re.compile(r"(Bearer |eyJ)[A-Za-z0-9._~+/=-]{12,}")
 
 EVENTS, SEEN, SUBS, LOCK = [], set(), [], threading.Lock()
+MODEL, MODEL_LOCK = {}, threading.Lock()
+
+
+def reload_model():
+    global MODEL
+    with MODEL_LOCK:
+        MODEL = config_model.load(dict(MODEL) or None)
+        errors = MODEL.get("errors") or {}
+    print("[fleetview] configuration loaded" + (f"; kept the last copy of {', '.join(errors)}" if errors else ""),
+          flush=True)
+    return MODEL
 
 
 def publish(ev):
@@ -154,6 +172,20 @@ def gateway_line(line):
             rec = json.loads(text)
         except ValueError:
             return
+        if rec.get("KeyType") and rec.get("Provider"):
+            # the LLM gateway's usage record for one call to the model, by the key it was made with
+            return publish({**base, "kind": "llm", "identity": rec.get("AgentKey") or rec.get("User"),
+                            "endUser": rec.get("EndUser"), "model": rec.get("Model"), "status": rec.get("HTTPStatus"),
+                            "prompt": rec.get("PromptTokens"), "completion": rec.get("CompletionTokens"),
+                            "cacheRead": rec.get("CacheReadTokens"), "cost": rec.get("CostUSD"),
+                            "latency": rec.get("LatencyMs"), "error": rec.get("Error") or rec.get("ErrorMessage"),
+                            "id": "gl:" + str(rec.get("RequestID") or t)})
+        if rec.get("AgentKey") and rec.get("Category") and not rec.get("Device"):
+            # AI Guard on an LLM call
+            return publish({**base, "kind": "aiguard", "verdict": rec.get("Action") or rec.get("Verdict") or "alert",
+                            "flow": "LLM", "direction": rec.get("Direction") or "request",
+                            "identity": rec["AgentKey"], "category": rec["Category"],
+                            "id": f"gal:{t}:{rec['AgentKey']}:{rec['Category']}"})
         if rec.get("msg") != "Received HTTP request" or not rec.get("Device"):
             return
         h = rec.get("Headers") or {}
@@ -299,7 +331,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         files = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-                 "/view.css": ("view.css", "text/css"), "/view.js": ("view.js", "text/javascript")}
+                 "/view.css": ("view.css", "text/css"), "/view.js": ("view.js", "text/javascript"),
+                 "/why.js": ("why.js", "text/javascript")}
         if path in files:
             name, ctype = files[path]
             return self.send(200, (HERE / name).read_bytes(), ctype)
@@ -307,6 +340,16 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"prefix": PREFIX, "gateway": bool(GATEWAY), "aic": bool(AIC)})
         if path == "/api/events":
             return self.stream()
+        if path == "/api/model":
+            return self.send(200, MODEL)
+        return self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if urllib.parse.urlparse(self.path).path == "/api/model/refresh":
+            if self.headers.get("Origin", f"http://localhost:{PORT}") not in (f"http://localhost:{PORT}",
+                                                                             f"http://127.0.0.1:{PORT}"):
+                return self.send(403, {"error": "forbidden"})
+            return self.send(200, reload_model())
         return self.send(404, {"error": "not found"})
 
     def stream(self):
@@ -347,5 +390,6 @@ if __name__ == "__main__":
                                                       "-c", "log-tailer"), gateway_line, "gateway"), daemon=True).start()
     if AIC:
         threading.Thread(target=follow_aic, daemon=True).start()
+    threading.Thread(target=reload_model, daemon=True).start()
     print(f"Fleet view on http://localhost:{PORT}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

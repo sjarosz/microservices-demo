@@ -3,18 +3,19 @@
  *           claims), a2a (concierge -> specialist) and its reply, tool (specialist -> MCP server), idm / core
  *   bff     the site's log: discovery, conversation started, sign-in asked for, connected, reply
  *   gateway the Privilege gateway's log: the identity it accepted for each call (joined onto the fleet hop it
- *           carried, shown as ◆), and rows of their own for AI Guard alerts, filtered tools, refusals, approvals
+ *           carried, named in the row's subtitle), and rows of their own for AI Guard alerts, filtered tools, refusals, approvals
  *   aic     AIC's am-access log: the personal agent's authorize, token and refresh calls; AIC's copy of exchanges on
  *           request (the fleet's own trace shows the same exchange with the token's claims)
  */
 (function () {
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const L = { agent: 0, site: 1, gw: 2, concierge: 3, experts: 4, mcp: 5, aic: 6, back: 7 };
-  const LANES = 8;
+  const L = { agent: 0, site: 1, gw: 2, concierge: 3, experts: 4, mcp: 5, aic: 6, back: 7, llm: 8 };
+  const LANES = 9;
   const NODE = { bff: L.site, concierge: L.concierge, account: L.experts, markets: L.experts, trading: L.experts,
                  'mcp-account': L.mcp, 'mcp-invest': L.mcp, idm: L.back, core: L.back };
-  let prefix = 'cymbal-', events = [], cleared = 0, selected = null;
+  let prefix = 'cymbal-', events = [], cleared = 0, selected = null, model = {};
+  const whyCtx = list => ({ model, prefix, events: list || events });
 
   const hms = t => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
   const short = (s, n = 10) => s && String(s).length > n ? String(s).slice(0, n) + '…' : (s || '');
@@ -37,6 +38,8 @@
     if (aud.endsWith('trading-agent-rs')) return prefix + 'concierge-for-trading';
     if (aud.endsWith('mcp-account-rs')) return prefix + 'account-agent-for-mcp';
     if (aud.endsWith('mcp-invest-rs')) return prefix + 'trading-agent-for-mcp';
+    const llm = aud.match(/^cymbal-(.+)-llm-rs$/);
+    if (llm) return prefix + llm[1] + '-for-llm';
     return '';
   }
   const appFor = e => e.hop === 'message' ? prefix + 'concierge'
@@ -45,13 +48,17 @@
   // Join each gateway call record to the fleet hop it carried: same identity and app, within a few seconds.
   function join(list) {
     const calls = list.filter(e => e.src === 'gateway' && e.kind === 'call');
+    const usage = list.filter(e => e.src === 'gateway' && e.kind === 'llm');
     const used = new Set();
     for (const e of list) {
-      if (e.src !== 'fleet' || !['message', 'a2a', 'tool'].includes(e.hop)) continue;
+      if (e.src !== 'fleet' || !['message', 'a2a', 'tool', 'llm'].includes(e.hop)) continue;
       e.expect = expectedIdentity(e);
       const app = appFor(e);
-      const match = calls.find(g => !used.has(g.id) && g.identity === e.expect && (!g.app || g.app === app)
-        && Math.abs(g.t - e.t) < 6 && (e.hop !== 'tool' || !g.tool || g.tool === e.tool));
+      // an LLM call's usage record comes when the model has answered: up to a few minutes later
+      const match = e.hop === 'llm'
+        ? usage.find(g => !used.has(g.id) && g.identity === e.expect && g.t >= e.t - 1 && g.t - e.t < 300)
+        : calls.find(g => !used.has(g.id) && g.identity === e.expect && (!g.app || g.app === app)
+          && Math.abs(g.t - e.t) < 6 && (e.hop !== 'tool' || !g.tool || g.tool === e.tool));
       if (match) { used.add(match.id); e.gw = match; }
     }
     return used;
@@ -100,6 +107,10 @@
       if (!$('#showGateway').checked) return null;
       if (e.kind === 'filtered') return { from: L.mcp, to: L.gw, label: `tools/list · removed ${e.tool}`, status: '', tone: 'auth', sub: 'not in this identity\'s policy' };
       if (e.kind === 'policy') return { from: lane(e.identity), to: L.gw, label: `policy check · ${e.capability || 'any'}`, status: 'ok', tone: 'ok', sub: `${e.identity} → ${e.app}` };
+      if (e.kind === 'llm') return { from: L.gw, to: L.llm, label: `LLM gateway · ${e.model}`, status: String(e.status || ''),
+                                     tone: e.status === 200 ? 'ok' : 'deny',
+                                     sub: [e.identity, e.endUser && 'for ' + short(e.endUser, 12), `${e.prompt} in (${e.cacheRead || 0} cached) / ${e.completion} out`,
+                                           e.cost != null && '$' + Number(e.cost).toFixed(4), e.latency && e.latency + ' ms', e.error].filter(Boolean).join(' · ') };
       if (e.kind === 'call') return { from: lane(e.identity), to: L.gw, label: `${e.app} ${e.tool || e.rpc || ''}`, status: 'accepted', tone: 'ok',
                                       sub: e.identity + (e.subject ? ' · for ' + short(e.subject, 12) : '') };
       return null;
@@ -133,6 +144,19 @@
       case 'core':
         return { from: L.mcp, to: L.back, label: e.op + (e.order ? ' · ' + short(e.order, 8) : ''), status: '', tone: 'ok',
                  sub: `gRPC core services · client ${short(e.client, 8)}` };
+      case 'llm': {
+        const from = e.frm === 'concierge' ? L.concierge : L.experts;
+        return { from, to: L.llm, label: `${e.frm} → Claude`, status: '', tone: 'ok',
+                 sub: [who, audOf(tok) && 'aud ' + audOf(tok), scopeOf(tok)].filter(Boolean).join(' · '), via: true };
+      }
+      case 'llm-reply': {
+        const to = e.to === 'concierge' ? L.concierge : L.experts;
+        return { from: L.llm, to, label: `Claude → ${e.to}`, status: e.stop, tone: e.stop === 'refusal' ? 'deny' : 'ok',
+                 sub: `${e.input} new in · ${e.cache_read} cached · ${e.output} out` };
+      }
+      case 'scope':
+        return { from: L.mcp, to: L.mcp, label: `${e.tool} needs ${e.scope}`, status: e.ok ? 'ok' : 'missing',
+                 tone: e.ok ? 'ok' : 'auth', sub: `${e.at} · ${e.signed_in ? 'token has ' + (e.has || 'no scopes') : 'signed out'}` };
       case 'reply':
         return { from: L.concierge, to: L.site, label: `“${short(e.reply, 70)}”`, status: e.needs ? 'needs approval' : '',
                  tone: e.needs ? 'auth' : 'ok', sub: e.needs ? 'asks the client to approve ' + e.needs : '' };
@@ -148,17 +172,13 @@
     const dir = s.from <= s.to ? 'ltr' : 'rtl';
     const dot = s.from === s.to;
     const width = dot ? 0 : (b - a) / LANES * 100;
-    let via = '';
-    if (s.via && $('#showGateway') && e.expect) {
-      via = `<span class="via ${e.gw ? '' : 'miss'}" style="left:${pct(L.gw)}%" title="${e.gw ? 'Privilege accepted ' + esc(e.gw.identity) + (e.gw.allowed ? ' · allowed tools: ' + esc(e.gw.allowed.join(', ')) : '') : 'expected ' + esc(e.expect) + ' · no gateway record matched'}">◆</span>`;
-    }
     const sub = [s.sub, e.gw ? 'via Privilege as ' + e.gw.identity : (s.via && e.expect ? 'Privilege identity ' + e.expect : '')].filter(Boolean).join(' · ');
+    const rule = window.FleetWhy ? FleetWhy.chip(e, whyCtx()) : '';
     return `<li class="row ${selected === e.id ? 'sel' : ''}" data-id="${esc(e.id)}"><time>${hms(e.t)}</time>
       <div class="track">
         ${dot ? `<span class="pin ${s.tone}" style="left:${pct(s.from)}%">${esc(s.label)}</span>`
               : `<div class="arrow ${dir} ${s.tone}" style="left:${pct(a)}%;width:${width}%"><span class="lbl">${esc(s.label)}</span>${s.status ? `<span class="st">${esc(s.status)}</span>` : ''}</div>`}
-        ${via}
-      </div><div class="rsub">${esc(sub)}</div></li>`;
+      </div><div class="rsub">${esc(sub)}${rule ? ` <span class="rule">⚖ ${esc(rule)}</span>` : ''}</div></li>`;
   }
 
   function conversations(list) {
@@ -192,7 +212,7 @@
     const html = [];
     let lastCtx = null;
     for (const e of shown) {
-      if (e.src === 'gateway' && e.kind === 'call' && list.some(f => f.gw === e)) continue;   // shown as ◆ on its hop
+      if (e.src === 'gateway' && e.kind === 'call' && list.some(f => f.gw === e)) continue;   // named on its hop
       const s = shape(e);
       if (!s) continue;
       if (e.ctx && e.ctx !== lastCtx) {
@@ -237,6 +257,7 @@
     if (e.token) parts.push(`<h3 class="hint">${e.hop === 'exchange' ? 'Token AIC issued' : 'Token sent with this hop'}</h3>` + claimsHtml(e.token));
     if (e.expect) parts.push(`<p>Privilege identity: <b>${esc(e.expect)}</b> ${e.gw ? '✓ accepted' + (e.gw.allowed ? ' · allowed tools ' + esc(e.gw.allowed.join(', ')) : '') + (e.gw.request ? ' · request ' + esc(e.gw.request.slice(0, 8)) : '') : '· no gateway record matched (yet)'}</p>`);
     if (e.src !== 'fleet') parts.push(`<dl>${Object.entries(e).filter(([k]) => !['id', 't', 'src', 'hop'].includes(k) && typeof e[k] !== 'object').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);
+    if (window.FleetWhy) parts.push(FleetWhy.why(e, whyCtx()));
     box.innerHTML = parts.join('');
   }
 
@@ -282,6 +303,17 @@
   const later = () => { if (!pending) { pending = true; setTimeout(() => { pending = false; render(); }, 250); } };
 
   fetch('/api/config').then(r => r.json()).then(c => { prefix = c.prefix || prefix; });
+  const showModel = m => { model = m || {}; $('#model').innerHTML = FleetWhy.overview(model); render(); };
+  const loadModel = () => fetch('/api/model').then(r => r.json()).then(m => {
+    showModel(m);
+    if (!m.loaded || !Object.keys(m.loaded).length) setTimeout(loadModel, 4000);   // the server is still loading it
+  });
+  loadModel();
+  $('#refreshModel').addEventListener('click', () => {
+    $('#refreshModel').textContent = 'Loading…';
+    fetch('/api/model/refresh', { method: 'POST' }).then(r => r.json()).then(showModel)
+      .finally(() => { $('#refreshModel').textContent = 'Refresh'; });
+  });
   const es = new EventSource('/api/events');
   es.addEventListener('backlog', m => { events = JSON.parse(m.data).filter(e => e.kind !== 'subject'); $('#status').textContent = `live · ${events.length} events`; render(); });
   es.onmessage = m => {

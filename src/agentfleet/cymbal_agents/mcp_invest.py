@@ -148,7 +148,7 @@ def build(services: Services) -> MCPServer:
     async def get_proposal() -> str:
         """The client's investment proposal: the funds and shares in it, their value, the dealing fee and the
         total. Needs the client's sign-in."""
-        token = need(SCOPE_ORDERS_WRITE)
+        token = need(SCOPE_ORDERS_WRITE, "get_proposal")
         items, total, fee = await proposal_of(token.sub)
         log.info("get_proposal %s", who(token))
         trace.emit("core", frm="mcp-invest", to="core", op="get proposal", client=token.sub)
@@ -158,7 +158,7 @@ def build(services: Services) -> MCPServer:
     @mcp.tool(annotations=CHANGE)
     async def add_to_proposal(fund_id: str, shares: int) -> str:
         """Adds whole shares of a fund to the client's proposal. Nothing is bought until an order is placed."""
-        token = need(SCOPE_ORDERS_WRITE)
+        token = need(SCOPE_ORDERS_WRITE, "add_to_proposal")
         if not 1 <= shares <= 10000:
             raise ToolError("Shares must be a whole number from 1 to 10,000.")
         f = await fund(fund_id)
@@ -171,7 +171,7 @@ def build(services: Services) -> MCPServer:
     @mcp.tool(annotations=CHANGE)
     async def clear_proposal() -> str:
         """Removes everything from the client's proposal."""
-        token = need(SCOPE_ORDERS_WRITE)
+        token = need(SCOPE_ORDERS_WRITE, "clear_proposal")
         await s.proposal.EmptyProposal(demo_pb2.EmptyProposalRequest(user_id=token.sub))
         log.info("clear_proposal %s", who(token))
         trace.emit("core", frm="mcp-invest", to="core", op="clear proposal", client=token.sub)
@@ -184,7 +184,7 @@ def build(services: Services) -> MCPServer:
         a confirmation code. Nothing is bought yet. The email and postal address are the client's, from their
         profile: the confirmation goes there. Show the client the funds, shares and total, and place the order only
         after they confirm."""
-        token = need(SCOPE_ORDERS_WRITE)
+        token = need(SCOPE_ORDERS_WRITE, "prepare_order")
         items, total, fee = await proposal_of(token.sub)
         if not items:
             raise ToolError("The proposal is empty. Add funds to it first.")
@@ -204,7 +204,7 @@ def build(services: Services) -> MCPServer:
     async def place_order(confirmation_code: str) -> str:
         """Places the order prepare_order summarized. Only after the client has seen that summary and confirmed it
         in this conversation. Buying can't be undone here."""
-        token = need(SCOPE_ORDERS_WRITE)
+        token = need(SCOPE_ORDERS_WRITE, "place_order")
         p = pending.get(confirmation_code)
         if not p or p["sub"] != token.sub or p["expires"] < time.time():
             raise ToolError("That confirmation code isn't valid now. Prepare the order again and show the client.")

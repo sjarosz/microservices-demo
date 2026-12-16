@@ -32,6 +32,14 @@ SCOPE_ORDERS_WRITE = "orders:write"
 # The model every agent in the fleet runs on.
 MODEL = "claude-opus-5-5"
 
+# The Privilege gateway's base URL, for the agents' calls to Claude; empty: they call Anthropic directly. Through it,
+# a signed-in agent sends the client's token, exchanged in AIC for the agent's LLM resource with the client's scopes
+# (the gateway attributes the call to the client), and a signed-out one its own workload token.
+LLM_GATEWAY_URL = optional("LLM_GATEWAY_URL")
+CONCIERGE_LLM_AUDIENCE = "cymbal-concierge-llm-rs"
+ACCOUNT_AGENT_LLM_AUDIENCE = "cymbal-account-agent-llm-rs"
+TRADING_AGENT_LLM_AUDIENCE = "cymbal-trading-agent-llm-rs"
+
 # Each agent's own Kubernetes token for the Privilege gateway, sent when it has no client's token, and the cluster
 # that issues those tokens. Both empty when the fleet doesn't sit behind the gateway.
 WORKLOAD_TOKEN_FILE = optional("WORKLOAD_TOKEN_FILE")

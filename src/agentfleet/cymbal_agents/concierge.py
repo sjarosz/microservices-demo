@@ -21,9 +21,9 @@ from a2a.types.a2a_pb2 import Part
 from google.protobuf.json_format import MessageToDict
 
 from .a2a_common import Peer, card, serve, skill
-from .aic import ExchangeRefused, Exchanger
+from .aic import ExchangeRefused, Exchanger, llm_token
 from .claude import Agent, tool
-from .config import (ACCOUNT_AGENT_AUDIENCE, TOKEN_PATH, TRADING_AGENT_AUDIENCE, SCOPE_CONTACT_WRITE, SCOPE_ORDERS_WRITE,
+from .config import (ACCOUNT_AGENT_AUDIENCE, CONCIERGE_LLM_AUDIENCE, TOKEN_PATH, TRADING_AGENT_AUDIENCE, SCOPE_CONTACT_WRITE, SCOPE_ORDERS_WRITE,
                      SCOPE_PROFILE_READ, WORKLOAD_ISSUER, WORKLOAD_TOKEN_FILE, env)
 from .tokens import InvalidToken, Token, Verifier, Workload, bearer
 from . import trace
@@ -75,6 +75,9 @@ TOOLS = [tool(name, description, {"request": {"type": "string", "description": "
          for name, (_, _, _, description) in EXPERTS.items()]
 
 IDLE = 2 * 3600
+
+# The scopes the concierge's LLM resource takes: the client's token exchanged for it keeps those the client approved.
+LLM_SCOPES = frozenset({SCOPE_PROFILE_READ, SCOPE_CONTACT_WRITE, SCOPE_ORDERS_WRITE})
 
 
 class Conversation:
@@ -138,14 +141,17 @@ class Concierge(AgentExecutor):
                 try:
                     exchanged = await self.exchanger.exchange(raw, audience, granted)
                     trace.emit("exchange", by="concierge", audience=audience, scope=" ".join(granted),
+                               wanted=" ".join(wanted), had=" ".join(sorted(token.scopes)),
                                cached=getattr(self.exchanger, "last_cached", False), token=trace.claims(exchanged))
                 except ExchangeRefused as e:
                     log.error("%s: token exchange refused: %s", key, e)
-                    trace.emit("exchange", by="concierge", audience=audience, scope=" ".join(granted), error=str(e))
+                    trace.emit("exchange", by="concierge", audience=audience, scope=" ".join(granted),
+                               wanted=" ".join(wanted), had=" ".join(sorted(token.scopes)), error=str(e))
                     return "Cymbal can't act for the client right now. Try again in a minute.", True
             sent = exchanged or self.workload.token()
             trace.emit("a2a", frm="concierge", to=key, request=args.get("request", ""), token=trace.claims(sent),
-                       own=not exchanged and bool(sent))
+                       own=not exchanged and bool(sent), wanted=" ".join(wanted),
+                       had=" ".join(sorted(token.scopes)) if token else None, signed_in=token is not None)
             reply = await self.peers[key].send(args.get("request", ""), task.context_id, uuid.uuid4().hex, exchanged)
             log.info("%s: %s%s", key, reply.state, " (token exchanged)" if exchanged else "")
             trace.emit("a2a-reply", frm=key, to="concierge", state=reply.state, reply=reply.text, scope=reply.scope)
@@ -158,7 +164,9 @@ class Concierge(AgentExecutor):
         c = self.conversation(task.context_id)
         async with c.lock:
             c.messages.append({"role": "user", "content": as_turn(context.get_user_input(), meta)})
-            turn = await self.agent.run(c.messages, TOOLS, ask)
+            llm = llm_token(self.exchanger, raw if token else "", token.scopes & LLM_SCOPES if token else set(),
+                            CONCIERGE_LLM_AUDIENCE, self.workload.token, "concierge")
+            turn = await self.agent.run(c.messages, TOOLS, ask, llm)
 
         log.info("turn %s client=%s%s", turn.stop, token.sub[:8] if token else "signed-out",
                  f" needs {sorted(needs)}" if needs else "")

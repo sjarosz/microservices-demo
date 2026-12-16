@@ -78,7 +78,7 @@ def build(directory: Directory) -> MCPServer:
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     async def get_profile() -> str:
         """The client's name, email, phone and postal address, as Cymbal has them now."""
-        token = need(SCOPE_PROFILE_READ)
+        token = need(SCOPE_PROFILE_READ, "get_profile")
         profile = await directory.read(token)
         log.info("get_profile %s", who(token))
         return json.dumps(profile)
@@ -88,7 +88,7 @@ def build(directory: Directory) -> MCPServer:
     async def update_contact(email: str | None = None, phone: str | None = None) -> str:
         """Saves a new email, a new phone (with country code), or both. Send only what the client asked to change.
         It takes effect right away."""
-        token = need(SCOPE_CONTACT_WRITE)
+        token = need(SCOPE_CONTACT_WRITE, "update_contact")
         changes = {attr: v.strip() for attr, v in (("mail", email), ("telephoneNumber", phone)) if v is not None}
         if not changes:
             raise ToolError("Send the new email, the new phone or both.")

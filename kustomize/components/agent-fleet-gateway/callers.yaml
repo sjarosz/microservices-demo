@@ -70,6 +70,12 @@ spec:
             configMapKeyRef:
               name: agent-fleet-gateway
               key: WORKLOAD_ISSUER
+        - name: LLM_GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: LLM_GATEWAY_URL
+              optional: true
         - name: WORKLOAD_TOKEN_FILE
           value: /var/run/secrets/gateway/token
         - name: ACCOUNT_AGENT_URL
@@ -114,6 +120,12 @@ spec:
             configMapKeyRef:
               name: agent-fleet-gateway
               key: WORKLOAD_ISSUER
+        - name: LLM_GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: LLM_GATEWAY_URL
+              optional: true
         - name: WORKLOAD_TOKEN_FILE
           value: /var/run/secrets/gateway/token
         - name: MCP_URL
@@ -154,6 +166,12 @@ spec:
             configMapKeyRef:
               name: agent-fleet-gateway
               key: WORKLOAD_ISSUER
+        - name: LLM_GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: LLM_GATEWAY_URL
+              optional: true
         - name: WORKLOAD_TOKEN_FILE
           value: /var/run/secrets/gateway/token
         - name: MCP_URL
@@ -194,6 +212,12 @@ spec:
             configMapKeyRef:
               name: agent-fleet-gateway
               key: WORKLOAD_ISSUER
+        - name: LLM_GATEWAY_URL
+          valueFrom:
+            configMapKeyRef:
+              name: agent-fleet-gateway
+              key: LLM_GATEWAY_URL
+              optional: true
         - name: WORKLOAD_TOKEN_FILE
           value: /var/run/secrets/gateway/token
         - name: MCP_URL

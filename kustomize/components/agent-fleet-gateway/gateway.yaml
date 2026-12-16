@@ -22,6 +22,9 @@ data:
   GATEWAY_URL: "https://gateway.invalid"
   # Who issues the callers' own tokens: the cluster.
   WORKLOAD_ISSUER: ""
+  # The agents' calls to Claude go through the gateway's LLM route (<LLM_GATEWAY_URL>/llm/anthropic), which holds
+  # the Anthropic key. Empty: the agents call Anthropic directly with ANTHROPIC_API_KEY.
+  LLM_GATEWAY_URL: "https://gateway.invalid"
 ---
 apiVersion: v1
 kind: ServiceAccount

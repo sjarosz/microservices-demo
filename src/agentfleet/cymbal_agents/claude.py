@@ -8,11 +8,13 @@ from dataclasses import dataclass
 
 import anthropic
 
-from .config import MODEL
+from .config import LLM_GATEWAY_URL, MODEL
+from . import trace
 
 log = logging.getLogger(__name__)
 
 ToolCall = Callable[[str, dict], Awaitable[tuple[str, bool]]]  # (name, input) -> (text, is_error)
+LLMToken = Callable[[], Awaitable[str]]  # the bearer token for one call to the LLM gateway
 
 
 @dataclass
@@ -21,18 +23,39 @@ class Turn:
     stop: str
 
 
-class Agent:
-    def __init__(self, name: str, system: str, effort: str, client: anthropic.AsyncAnthropic | None = None,
-                 max_steps: int = 12):
-        self.name, self.system, self.effort, self.max_steps = name, system, effort, max_steps
-        self.client = client or anthropic.AsyncAnthropic()
+def gateway_client(url: str) -> anthropic.AsyncAnthropic:
+    """A client for the Privilege LLM gateway, which holds the Anthropic key: each call sends a token of the agent's
+    instead (see Agent.run), never the key."""
+    return anthropic.AsyncAnthropic(base_url=url.rstrip("/") + "/llm/anthropic", auth_token="unset")
 
-    async def run(self, messages: list, tools: list[dict], call: ToolCall) -> Turn:
+
+class Agent:
+    """With an LLM gateway (LLM_GATEWAY_URL), every call to Claude goes through it, with the token that run() is
+    given: the agent's own, or the client's token exchanged in AIC for the agent's LLM resource. Without one, the
+    agent calls Claude directly with ANTHROPIC_API_KEY."""
+
+    def __init__(self, name: str, system: str, effort: str, client: anthropic.AsyncAnthropic | None = None,
+                 max_steps: int = 12, gateway: str = LLM_GATEWAY_URL):
+        self.name, self.system, self.effort, self.max_steps = name, system, effort, max_steps
+        self.gateway = bool(gateway) if client is None else False
+        self.client = client or (gateway_client(gateway) if gateway else anthropic.AsyncAnthropic())
+
+    async def _client(self, token: LLMToken | None) -> anthropic.AsyncAnthropic:
+        if not self.gateway:
+            return self.client
+        raw = await token() if token else ""
+        trace.emit("llm", frm=self.name, to="llm", model=MODEL, token=trace.claims(raw), own=not raw or None)
+        # The copy shares the connection pool; the token replaces the client's credential.
+        return self.client.copy(auth_token=raw or "none")
+
+    async def run(self, messages: list, tools: list[dict], call: ToolCall, token: LLMToken | None = None) -> Turn:
         """Runs one turn. messages gets the assistant's replies and the tool results appended, so a conversation can
-        go on from it."""
+        go on from it. token gives the bearer token for each call through the LLM gateway (asked for each call, as
+        exchanged tokens are short-lived)."""
         for _ in range(self.max_steps):
             try:
-                r = await self.client.beta.messages.create(
+                client = await self._client(token)
+                r = await client.beta.messages.create(
                     model=MODEL, max_tokens=16000, system=self.system, messages=messages, tools=tools,
                     thinking={"type": "adaptive"}, output_config={"effort": self.effort},
                     cache_control={"type": "ephemeral"},
@@ -47,6 +70,10 @@ class Agent:
                 log.error("%s: Claude API unreachable: %s", self.name, e)
                 return Turn("Cymbal can't answer right now. Try again in a minute.", "error")
 
+            if self.gateway:
+                u = r.usage
+                trace.emit("llm-reply", frm="llm", to=self.name, stop=r.stop_reason, input=u.input_tokens,
+                           output=u.output_tokens, cache_read=u.cache_read_input_tokens or 0)
             messages.append({"role": "assistant", "content": r.content})
             text = "".join(b.text for b in r.content if b.type == "text").strip()
             if r.stop_reason == "refusal":

@@ -12,7 +12,7 @@ from a2a.types.a2a_pb2 import Part
 from cymbal_agents import concierge
 from cymbal_agents.a2a_common import Peer, app, card
 from cymbal_agents.claude import Turn
-from cymbal_agents.config import ACCOUNT_AGENT_AUDIENCE, TRADING_AGENT_AUDIENCE
+from cymbal_agents.config import ACCOUNT_AGENT_AUDIENCE, CONCIERGE_LLM_AUDIENCE, TRADING_AGENT_AUDIENCE
 from cymbal_agents.tokens import InvalidToken, Token, bearer
 
 from .server import free_port, running
@@ -40,10 +40,11 @@ class ScriptedAgent:
     """Stands in for Claude: asks the specialists it's told to, then says what they said."""
 
     def __init__(self, asks):
-        self.asks, self.seen = asks, []
+        self.asks, self.seen, self.llm_tokens = asks, [], []
 
-    async def run(self, messages, tools, call):
+    async def run(self, messages, tools, call, token=None):
         self.seen.append(messages[-1]["content"])
+        self.llm_tokens.append(await token() if token else None)
         answers = [await call(name, {"request": "please"}) for name in self.asks]
         return Turn(" / ".join(text for text, _ in answers), "end_turn")
 
@@ -106,16 +107,24 @@ def test_each_specialist_gets_a_token_for_its_server_with_only_its_scopes(fleet)
     assert reply.state == "completed" and reply.text == "answer / answer / answer"
     assert ("muse-token", ACCOUNT_AGENT_AUDIENCE, ["profile:read"]) in exchanger.calls  # not contact:write: not approved
     assert ("muse-token", TRADING_AGENT_AUDIENCE, ["orders:write"]) in exchanger.calls
-    assert len(exchanger.calls) == 2  # the markets specialist needs no sign-in
+    assert len(exchanger.calls) == 3  # the markets specialist needs no sign-in; one is for the concierge's Claude calls
     assert specialists["account"].tokens == ["exchanged-for-" + ACCOUNT_AGENT_AUDIENCE]
     assert specialists["markets"].tokens == [""]
     assert agent.seen[0].startswith("[The personal agent]\nHello")
 
 
+def test_the_concierges_claude_calls_carry_the_clients_token_exchanged_for_its_llm_resource(fleet):
+    specialists, asks = fleet([])
+    _, exchanger, agent = run_concierge(specialists, asks, "muse-token")
+    assert exchanger.calls == [("muse-token", CONCIERGE_LLM_AUDIENCE, ["orders:write", "profile:read"])]
+    assert agent.llm_tokens == ["exchanged-for-" + CONCIERGE_LLM_AUDIENCE]
+
+
 def test_without_a_token_nothing_is_exchanged_and_specialists_get_none(fleet):
     specialists, asks = fleet(["ask_account_specialist"])
-    reply, exchanger, _ = run_concierge(specialists, asks, "")
+    reply, exchanger, agent = run_concierge(specialists, asks, "")
     assert exchanger.calls == [] and specialists["account"].tokens == [""]
+    assert agent.llm_tokens == [""]  # its own token, which this test's concierge doesn't have
 
 
 def test_a_specialist_that_needs_approval_makes_the_turn_auth_required(fleet):

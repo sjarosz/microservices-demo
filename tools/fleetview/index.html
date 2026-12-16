@@ -13,7 +13,7 @@
 </header>
 
 <div class="toolbar glass">
-  <span class="hint">Click a hop for what was asked and the token that went with it. Tokens are never shown, only their claims.</span>
+  <span class="hint">Click a hop for what was asked, the token that went with it, and why it turned out as it did. Tokens are never shown, only their claims.</span>
   <div class="controls">
     <label>Conversation <select id="conv"><option value="">all</option></select></label>
     <label class="toggle"><input type="checkbox" id="showGateway"> Gateway detail</label>
@@ -30,24 +30,27 @@
       <div class="lanehead"><span></span>
         <div><b>Personal agent</b><small>Muse, for the client</small></div>
         <div><b>Cymbal site</b><small>BFF · Poppy conversations</small></div>
-        <div class="gw"><b>Privilege gateway</b><small>PingOne Privilege · identity, tools, AI Guard</small></div>
+        <div class="gw ctl"><b>Agent Control</b><small>PingOne Privilege · identity, tools, AI Guard</small></div>
         <div><b>Concierge</b><small>A2A · AIC AI agent</small></div>
         <div><b>Specialists</b><small>account · markets · trading</small></div>
         <div><b>MCP servers</b><small>account · invest</small></div>
-        <div><b>AIC</b><small>tokens · token exchange</small></div>
-        <div><b>IDM · core</b><small>client record · orders</small></div>
+        <div class="ctl"><b>IAM Agent Core</b><small>AIC · tokens · token exchange</small></div>
+        <div class="ctl"><b>IDM</b><small>core · client record · orders</small></div>
+        <div><b>Claude</b><small>Anthropic · via the LLM gateway</small></div>
       </div>
       <ol id="rows" class="rows"><li class="empty hint">Waiting for traffic…</li></ol>
     </div>
     <div class="legend">
       <span><i class="sw okl"></i>done / allowed</span><span><i class="sw authl"></i>sign-in needed · held for approval</span>
       <span><i class="sw denyl"></i>refused</span><span><i class="sw cachedl"></i>token from the cache</span>
-      <span><b class="via">◆</b> passed the Privilege gateway as the identity named</span>
     </div>
   </section>
   <aside class="glass">
     <h2>Selected hop</h2>
     <div id="detail" class="detail hint">Click a hop.</div>
+    <h2>Configuration <button id="refreshModel" class="btn small">Refresh</button></h2>
+    <p class="hint">What decides each hop: Poppy's scopes, the scope each tool needs, AIC's privileges, Privilege's identities, policies and Cedar rules. Click a hop for the parts that applied to it.</p>
+    <div id="model" class="model hint">loading…</div>
     <h2>Tokens in this conversation</h2>
     <p class="hint">Each one AIC issued for the next hop only: its audience, scopes and who acts (act).</p>
     <ol id="tokens" class="tokens"></ol>
@@ -55,6 +58,7 @@
     <div id="counts" class="counts"></div>
   </aside>
 </main>
+<script src="/why.js"></script>
 <script src="/view.js"></script>
 </body>
 </html>

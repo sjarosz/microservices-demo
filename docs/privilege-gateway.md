@@ -10,6 +10,9 @@ For each call, the gateway does four things:
 - It scans requests and replies with **AI Guard**.
 - It holds `place_order` until someone approves it (a **Cedar rule**).
 
+The agents' own calls to Claude go through the same gateway, on its LLM route (see
+[The agents' calls to Claude](#the-agents-calls-to-claude)).
+
 Then it forwards the token **unchanged** (auth mode `token-pass`). The agents and MCP servers still check the token
 themselves, as described in [agent-fleet.md](agent-fleet.md). So two separate checks apply to every call:
 
@@ -129,7 +132,9 @@ How the gateway uses these objects on each call:
 A Privilege **non-human identity (NHI)** says which tokens the gateway accepts as a given caller. The gateway picks the
 NHI by the token's **issuer and audience**, so no two NHIs may share both. Each NHI also has an **agent access key**
 whose custodian is the NHI. That key gives the identity its scopes on the gateway: `a2a` to call A2A apps, `mcp` to
-call MCP apps.
+call MCP apps, `llm` to call a model. An identity has **exactly one key**: a second one is refused (409), because a
+token could not choose between them. So an identity that calls both an app and the model has one key with both
+scopes. The identity itself must also be granted each scope its key uses, or the gateway drops that scope.
 
 **Acting for a client: AIC tokens.** These are the client's token, or a token an agent got by exchanging it in AIC.
 - Federation: issuer `<aic>`, AIC's JWKS, any subject (the subject is the client), lifetime up to 3600 s.
@@ -169,7 +174,7 @@ The A2A apps keep `EnableAgentCard` on, so callers can read each agent's card th
 publishes `<gateway>/<app>/` as its own URL in its card (env `A2A_URL`). A caller that follows the card comes back
 through the gateway.
 
-## Identities (10) and their keys (10)
+## Identities (13) and their keys (13)
 
 | Identity | Accepts | Ties to | Key scopes |
 | --- | --- | --- | --- |
@@ -178,17 +183,20 @@ through the gateway.
 | `cymbal-concierge-for-trading` | AIC token, aud `cymbal-trading-agent-rs`, `client_id` = `cymbal-concierge` | AIC AI agent `cymbal-concierge`, using its privilege on `cymbal-trading-agent-rs` (`orders:write`) | a2a |
 | `cymbal-account-agent-for-mcp` | AIC token, aud `cymbal-mcp-account-rs`, `client_id` = `cymbal-account-agent` | AIC AI agent `cymbal-account-agent`, using its privilege on `cymbal-mcp-account-rs` (`profile:read contact:write`) | mcp |
 | `cymbal-trading-agent-for-mcp` | AIC token, aud `cymbal-mcp-invest-rs`, `client_id` = `cymbal-trading-agent` | AIC AI agent `cymbal-trading-agent`, using its privilege on `cymbal-mcp-invest-rs` (`orders:write`) | mcp |
+| `cymbal-concierge-for-llm` | AIC token, aud `cymbal-concierge-llm-rs`, `client_id` = `cymbal-concierge` | AIC AI agent `cymbal-concierge`, using its privilege on `cymbal-concierge-llm-rs`: its calls to Claude for a client | llm |
+| `cymbal-account-agent-for-llm` | AIC token, aud `cymbal-account-agent-llm-rs`, `client_id` = `cymbal-account-agent` | AIC AI agent `cymbal-account-agent`, on `cymbal-account-agent-llm-rs` | llm |
+| `cymbal-trading-agent-for-llm` | AIC token, aud `cymbal-trading-agent-llm-rs`, `client_id` = `cymbal-trading-agent` | AIC AI agent `cymbal-trading-agent`, on `cymbal-trading-agent-llm-rs` | llm |
 | `cymbal-bff-own` | cluster token of `cymbal-bff-caller`, aud `<gateway>/bff-caller` | The BFF itself, for signed-out conversations | a2a |
-| `cymbal-concierge-own` | cluster token of `cymbal-concierge-caller`, aud `<gateway>/concierge-caller` | The concierge's deployment. It acts for no one, and AIC's `cymbal-concierge` isn't involved. | a2a |
-| `cymbal-account-agent-own` | cluster token of `cymbal-account-agent-caller` | The account specialist's deployment, signed out | mcp |
-| `cymbal-markets-agent-own` | cluster token of `cymbal-markets-agent-caller` | The markets specialist's deployment. It is the markets specialist's only identity: it reads public data and never acts for a client. | mcp |
-| `cymbal-trading-agent-own` | cluster token of `cymbal-trading-agent-caller` | The trading specialist's deployment, signed out | mcp |
+| `cymbal-concierge-own` | cluster token of `cymbal-concierge-caller`, aud `<gateway>/concierge-caller` | The concierge's deployment. It acts for no one, and AIC's `cymbal-concierge` isn't involved. | a2a llm |
+| `cymbal-account-agent-own` | cluster token of `cymbal-account-agent-caller` | The account specialist's deployment, signed out | llm mcp |
+| `cymbal-markets-agent-own` | cluster token of `cymbal-markets-agent-caller` | The markets specialist's deployment. It is the markets specialist's only identity: it reads public data and never acts for a client. | llm mcp |
+| `cymbal-trading-agent-own` | cluster token of `cymbal-trading-agent-caller` | The trading specialist's deployment, signed out | llm mcp |
 
 The keys share their identity's name and expire after 180 days. No one holds a key's secret: tokens are matched
 through the identity's federation, so the key only carries the scopes.
 
 **How each identity ties back to AIC:**
-- The four `*-for-*` identities match one AIC privilege each, one to one. If you remove the privilege in AIC, the
+- The seven `*-for-*` identities match one AIC privilege each, one to one. If you remove the privilege in AIC, the
   exchange fails and no token reaches the gateway. If you disable the identity in Privilege, AIC still issues the
   token, but the gateway refuses it.
 - `cymbal-muse` matches what the client approved for Muse at sign-in in AIC.
@@ -297,6 +305,29 @@ erDiagram
 (The key in that diagram is labelled `cymbal-concierge-for-account-key` only to tell it apart. In Privilege it has the
 same name as its identity.)
 
+## The agents' calls to Claude
+
+With `LLM_GATEWAY_URL` set (see [agent-fleet.md](agent-fleet.md)), the concierge and the specialists call
+`<gateway>/llm/anthropic/v1/messages` instead of Anthropic. The gateway picks the identity from the token, as for an
+app, and uses that identity's key. No access policy is involved: the key's `llm` scope and its LLM settings decide.
+
+Every key with `llm` (the three `*-for-llm` keys and the four agents' `*-own` keys) has the same settings:
+
+| Setting | Value |
+| --- | --- |
+| Provider | `anthropic`. The upstream Anthropic key is stored in the key (`RealKey`), so the agents never hold it. |
+| Models | `claude-opus-5-5` only. Any other model is refused with 403. |
+| Limits | 120 requests and 1,000,000 tokens a minute; 20,000,000 tokens a day |
+| AI Guard | The same alert-only guard as the apps, on the prompts and replies |
+
+Prompt caching, adaptive thinking, strict tools and the server-side fallback beta all pass through unchanged.
+
+For each call, the gateway logs a usage record: the key, the model, tokens in and out (cache reads and writes
+separately), the cost in dollars, latency and status. A signed-in call is made as `cymbal-<agent>-for-llm`, with the
+client's AIC ID as the subject; a signed-out one as `cymbal-<agent>-own`. Removing an agent's LLM privilege in AIC, or
+disabling its `*-for-llm` identity in Privilege, stops its Claude calls for clients; revoking a key stops them all for
+that identity.
+
 ## AI Guard (on every app)
 
 Every app has the same guard. It is on, and it only alerts:
@@ -308,7 +339,9 @@ Every app has the same guard. It is on, and it only alerts:
 - `FailClosed` is off.
 
 It scans requests and replies, both A2A and MCP. Expect PII alerts on account replies, because they hold the client's
-own contact details. To have the guard block, lower a category's `BlockThreshold`.
+own contact details. On the LLM route, expect a `prompt_injection` alert on most calls: the agents' system prompts
+themselves tell the model not to follow instructions found in data, which the detector reads as an injection attempt.
+To have the guard block, lower a category's `BlockThreshold`.
 
 ## The order rule (1 Cedar policy)
 
@@ -345,6 +378,8 @@ The `kustomize/components/agent-fleet-gateway` component makes these changes:
   with audience `<gateway>/<account>` and an expiry of 3600 s. It sets `WORKLOAD_TOKEN_FILE` to that path.
 - It points every caller's URLs at `$(GATEWAY_URL)/cymbal-…/`, including the BFF's `CONCIERGE_URL`.
 - It gives the MCP servers `WORKLOAD_ISSUER`, so they treat a service-account token as signed out.
+- It sets `LLM_GATEWAY_URL` (in the same ConfigMap) for the concierge and the specialists, so their calls to Claude
+  go through the gateway. Set it to `""` to have them call Anthropic directly again.
 
 ## Watching it
 
@@ -355,8 +390,14 @@ follows these sources:
 - the gateway's `log-tailer` container;
 - AIC's `am-access` log, through frodo.
 
-It draws each hop across eight lanes, from the personal agent to IDM and the core services. It shows each token AIC
+It draws each hop across nine lanes, from the personal agent to IDM, the core services and Claude. It shows each token AIC
 issued on the way, as claims only: audience, scopes and the `act` chain. Each hop is marked with the Privilege
 identity that was accepted for it.
+
+Click a hop for **why** it turned out as it did: the configuration that applied to it, next to what happened at run
+time. That covers Poppy's scopes and what the client approved, the scope each MCP tool asks for and the check the MCP
+server made, the AIC privilege behind each exchange, the Privilege identity, key and access policy that admitted the
+call, and the Cedar rule on `place_order`. The view reads that configuration itself, read-only and without secrets:
+`poppy.json`, AIC through frodo, and Privilege through a saved console request (see `tools/fleetview/model.py`).
 
 The trace records what clients say. Leave `FLEET_TRACE` off except in demos.

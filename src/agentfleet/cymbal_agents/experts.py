@@ -22,12 +22,13 @@ from mcp.client.streamable_http import streamable_http_client
 
 from .a2a_common import card, serve, skill
 from .claude import Agent
-from .aic import ExchangeRefused, Exchanger
+from .aic import ExchangeRefused, Exchanger, llm_token
 from .approvals import ApprovalTransport, explain, held
-from .config import (ACCOUNT_AGENT_AUDIENCE, ACCOUNT_AUDIENCE, INVEST_AUDIENCE, TOKEN_PATH,
-                     TRADING_AGENT_AUDIENCE, WORKLOAD_ISSUER, WORKLOAD_TOKEN_FILE, env)
+from .config import (ACCOUNT_AGENT_AUDIENCE, ACCOUNT_AGENT_LLM_AUDIENCE, ACCOUNT_AUDIENCE, INVEST_AUDIENCE,
+                     SCOPE_CONTACT_WRITE, SCOPE_ORDERS_WRITE, SCOPE_PROFILE_READ, TOKEN_PATH, TRADING_AGENT_AUDIENCE,
+                     TRADING_AGENT_LLM_AUDIENCE, WORKLOAD_ISSUER, WORKLOAD_TOKEN_FILE, env)
 from .mcpauth import SIGN_IN_REQUIRED
-from .tokens import InvalidToken, Verifier, Workload, bearer
+from .tokens import InvalidToken, Token, Verifier, Workload, bearer
 from . import trace
 
 log = logging.getLogger("expert")
@@ -107,13 +108,18 @@ class Role:
     verifier: Verifier | None = None      # None: the expert works signed out (markets)
     exchanger: Exchanger | None = None
     mcp_audience: str = ""
+    llm_audience: str = ""
+    llm_scopes: frozenset[str] = frozenset()
     workload: Workload = field(default_factory=Workload)  # its own token, for MCP calls without a client's
 
 
 MCP_OF = {"account": "mcp-account", "markets": "mcp-invest", "trading": "mcp-invest"}
 
-# Who each specialist is to AIC: the audience of its own tokens, and its MCP server's.
-AUDIENCES = {"account": (ACCOUNT_AGENT_AUDIENCE, ACCOUNT_AUDIENCE), "trading": (TRADING_AGENT_AUDIENCE, INVEST_AUDIENCE)}
+# Who each specialist is to AIC: the audience of its own tokens, its MCP server's, and its LLM resource's with the
+# scopes that resource takes.
+AUDIENCES = {"account": (ACCOUNT_AGENT_AUDIENCE, ACCOUNT_AUDIENCE, ACCOUNT_AGENT_LLM_AUDIENCE,
+                         {SCOPE_PROFILE_READ, SCOPE_CONTACT_WRITE}),
+             "trading": (TRADING_AGENT_AUDIENCE, INVEST_AUDIENCE, TRADING_AGENT_LLM_AUDIENCE, {SCOPE_ORDERS_WRITE})}
 
 
 class Expert(AgentExecutor):
@@ -125,7 +131,8 @@ class Expert(AgentExecutor):
         await event_queue.enqueue_event(task)
         updater = TaskUpdater(event_queue, task.id, task.context_id)
         trace.conversation.set(task.context_id)
-        token = await self.mcp_token(bearer(context.call_context.state.get("headers", {})))
+        received = await self.client_token(bearer(context.call_context.state.get("headers", {})))
+        token = await self.mcp_token(received)
         needs: set[str] = set()
         allowed = TOOLS[self.role.name]
 
@@ -161,7 +168,11 @@ class Expert(AgentExecutor):
                                else "failed" if r.is_error else "done", reply=text[:300])
                     return text, bool(r.is_error)
 
-                turn = await self.role.agent.run([{"role": "user", "content": context.get_user_input()}], tools, call)
+                llm = llm_token(self.role.exchanger, received.raw if received else "",
+                                received.scopes & self.role.llm_scopes if received else set(), self.role.llm_audience,
+                                self.role.workload.token, self.role.name)
+                turn = await self.role.agent.run([{"role": "user", "content": context.get_user_input()}], tools, call,
+                                                 llm)
 
         reply = updater.new_agent_message([Part(text=turn.text)], metadata={"scope": " ".join(sorted(needs))}
                                           if needs else None)
@@ -170,17 +181,24 @@ class Expert(AgentExecutor):
         else:
             await updater.complete(reply)
 
-    async def mcp_token(self, raw: str) -> str:
+    async def client_token(self, raw: str) -> Token | None:
+        """The concierge's token for this expert, verified; None when signed out."""
+        role = self.role
+        if not raw or not role.verifier or not role.exchanger or role.workload.agent(raw):
+            return None   # signed out, or the concierge's own token: also signed out
+        try:
+            return await role.verifier.verify(raw)
+        except InvalidToken as e:
+            log.info("%s: token refused: %s", role.name, e)
+            return None
+
+    async def mcp_token(self, token: Token | None) -> str:
         """The token for this expert's MCP server: the concierge's token for this expert, exchanged in AIC. With none,
         or one that fails, the expert works signed out, and a tool that needs the account says so."""
         role = self.role
-        if not raw or not role.verifier or not role.exchanger or role.workload.agent(raw):
-            return ""     # signed out, or the concierge's own token: also signed out
-        try:
-            token = await role.verifier.verify(raw)
-        except InvalidToken as e:
-            log.info("%s: token refused: %s", role.name, e)
+        if token is None:
             return ""
+        raw = token.raw
         try:
             out = await role.exchanger.exchange(raw, role.mcp_audience, sorted(token.scopes))
             trace.emit("exchange", by=role.name, audience=role.mcp_audience, scope=" ".join(sorted(token.scopes)),
@@ -202,7 +220,8 @@ def main(name: str) -> None:
     role = Role(name, env("MCP_URL"), Agent(name, PROMPTS[name].strip(), effort),
                 workload=Workload(WORKLOAD_TOKEN_FILE, WORKLOAD_ISSUER))
     if name in AUDIENCES:
-        own, mcp = AUDIENCES[name]
+        own, mcp, role.llm_audience, scopes = AUDIENCES[name]
+        role.llm_scopes = frozenset(scopes)
         role.verifier = Verifier(env("AIC_ISSUER"), own)
         role.exchanger = Exchanger(env("AIC_AM_URL") + TOKEN_PATH, env("AGENT_CLIENT_ID"), env("AGENT_CLIENT_SECRET"),
                                    httpx.AsyncClient(timeout=30))

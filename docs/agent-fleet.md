@@ -96,6 +96,10 @@ In the alpha realm:
      `may_act` to `{"client_id": "cymbal-mcp-account-rs"}`, so the MCP server may exchange the token once more.
    - Every other token, from personal agents, gets `aud` = `<site>`.
 5. **The CIMD profile** for personal agents also offers `orders:write`.
+6. **For the agents' calls to Claude through the Privilege gateway** (optional, see below): one more resource
+   application per signed-in agent, `cymbal-concierge-llm-rs` (`profile:read contact:write orders:write`),
+   `cymbal-account-agent-llm-rs` (`profile:read contact:write`) and `cymbal-trading-agent-llm-rs` (`orders:write`). Add
+   each to its agent's allowed audiences, with a privilege for `cymbal-clients` and those scopes.
 
 ## Run it
 
@@ -104,7 +108,8 @@ The six roles share the image `cymbal-investments/agentfleet`; the first argumen
 
 | Setting | Who needs it |
 |---|---|
-| `ANTHROPIC_API_KEY` | the concierge and the specialists |
+| `ANTHROPIC_API_KEY` | the concierge and the specialists, when they call Anthropic directly |
+| `LLM_GATEWAY_URL` | the concierge and the specialists, to call Claude through the Privilege gateway instead (optional) |
 | `AIC_ISSUER`, `AIC_AM_URL` | everyone who checks or exchanges tokens |
 | `AIC_PLATFORM_URL` | `mcp-account`, for IDM |
 | `SITE_URL` | the concierge: the audience of the personal agent's token |
@@ -143,3 +148,13 @@ With the `agent-fleet-gateway` component, every hop above goes through a PingOne
 decides which agent may reach which agent or tool, and holds orders for approval. AIC still decides what an agent may
 do for the client. [privilege-gateway.md](privilege-gateway.md) describes each Privilege object and how it ties back
 to AIC. `tools/fleetview` shows a conversation live, with each token issued along the way.
+
+The agents' own calls to Claude can go through the same gateway (`LLM_GATEWAY_URL`), at `<gateway>/llm/anthropic`.
+The gateway holds the Anthropic key, allows only `claude-opus-5-5`, sets rate and token limits, and records each
+call's tokens and cost against the identity that made it. The agents send no Anthropic key, only a token:
+- signed in, the client's token exchanged in AIC for the agent's LLM resource (`cymbal-<agent>-llm-rs`), with the
+  client's scopes that resource takes, so the call is made for that client;
+- signed out, and always for the markets specialist, the agent's own service-account token.
+
+The token is fetched for each call to Claude, since exchanged tokens last five minutes. Without `LLM_GATEWAY_URL`,
+the agents call Anthropic directly with `ANTHROPIC_API_KEY`.

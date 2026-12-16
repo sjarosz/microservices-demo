@@ -13,9 +13,9 @@ aside{border-radius:18px;padding:12px 14px;max-height:calc(100vh - 150px);overfl
 aside h2{font-size:13px;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .lanes{position:relative;overflow-x:auto}
 .lanehead,.row{display:grid;grid-template-columns:64px minmax(960px,1fr);align-items:start}
-.lanehead{position:sticky;top:0;z-index:2;padding-bottom:8px;border-bottom:1px solid var(--glass-border);grid-template-columns:64px repeat(8,minmax(110px,1fr))}
+.lanehead{position:sticky;top:0;z-index:2;padding-bottom:8px;border-bottom:1px solid var(--glass-border);grid-template-columns:64px repeat(9,minmax(100px,1fr))}
 .lanehead div{text-align:center}.lanehead b{display:block;font-size:13px}.lanehead small{color:var(--muted);font-size:11px}
-.lanehead .gw b{color:var(--cur)}
+.lanehead .ctl b{color:var(--bad)}
 .rows{list-style:none;margin:0;padding:6px 0 0;max-height:70vh;overflow-y:auto;position:relative}
 .rows .empty{padding:24px;text-align:center}
 .lifeline{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--edge);opacity:.45;pointer-events:none}
@@ -41,8 +41,6 @@ aside h2{font-size:13px;margin:12px 0 6px;text-transform:uppercase;letter-spacin
 .arrow.ok{border-color:var(--ok);color:var(--ok)}.arrow.deny{border-color:var(--bad);color:var(--bad)}
 .arrow.auth{border-color:var(--wait);color:var(--wait)}
 .arrow.cached{border-top-style:dashed;border-color:var(--visit);color:var(--visit)}
-.via{position:absolute;top:13px;font-size:15px;color:var(--cur);transform:translateX(-50%);line-height:16px;cursor:help}
-.via.miss{color:var(--muted);opacity:.6}
 .pin{position:absolute;top:14px;transform:translateX(-50%);font-size:11px;font-weight:700;padding:0 8px;border-radius:999px;
   border:1px solid currentColor;background:var(--glass-strong);white-space:nowrap;line-height:18px}
 .pin.ok{color:var(--ok)}.pin.deny{color:var(--bad)}.pin.auth{color:var(--wait)}.pin.info{color:var(--cur)}
@@ -62,3 +60,25 @@ aside h2{font-size:13px;margin:12px 0 6px;text-transform:uppercase;letter-spacin
 .tokens li b{display:block;margin-bottom:2px}
 .counts{display:flex;flex-wrap:wrap;gap:4px}
 .status{font-size:12px;color:var(--muted)}
+/* why: the configuration behind a hop */
+.whyhead{font-size:12px;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.whyhead small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}
+.why{border:1px solid var(--glass-border);border-left:3px solid var(--ok);border-radius:10px;padding:6px 9px;margin:0 0 8px;background:var(--glass-strong)}
+.why.auth{border-left-color:var(--wait)}.why.deny{border-left-color:var(--deny,#e5484d)}.why.warn{border-left-color:var(--visit)}
+.why h4{margin:0 0 4px;font-size:12.5px;display:flex;justify-content:space-between;gap:8px}
+.why h4 small{font-weight:400;color:var(--muted);font-size:10.5px;text-align:right}
+.why p{margin:3px 0}.why dl{margin:2px 0}
+.why code,.model code{font-size:11px;padding:0 4px;border-radius:5px;background:rgba(127,127,127,.15)}
+.why code.hl{outline:1px solid var(--cur)}
+.why .yes{color:var(--ok);font-weight:600}.why .no{color:var(--wait);font-weight:600}
+.why ul.pol{list-style:none;padding:0;margin:4px 0}.why ul.pol li{padding:3px 0;border-top:1px dashed var(--glass-border)}
+.why ul.pol li.dim{opacity:.55}
+.why pre.cedar{white-space:pre-wrap;font-size:11px;margin:4px 0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.25)}
+table.scopes{width:100%;border-collapse:collapse;font-size:11.5px}
+table.scopes td,table.scopes th{vertical-align:top;padding:3px 4px;border-top:1px dashed var(--glass-border);text-align:left}
+table.scopes tr.hl td{background:rgba(255,196,0,.12)}
+.note{font-size:12px;padding:6px 9px;border-radius:10px;background:var(--glass-strong);margin:0 0 8px}
+.rule{color:var(--cur);white-space:nowrap}
+.model{font-size:12px}.model .yes{color:var(--ok)}.model .no{color:var(--wait)}
+ul.sources{list-style:none;padding:0;margin:4px 0 8px}
+.btn.small{font-size:10.5px;padding:1px 8px;margin-left:6px;text-transform:none;letter-spacing:0}

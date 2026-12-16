@@ -17,15 +17,20 @@ from . import trace
 log = logging.getLogger(__name__)
 
 caller: contextvars.ContextVar[Token | None] = contextvars.ContextVar("caller", default=None)
+server: contextvars.ContextVar[str] = contextvars.ContextVar("server", default="")
 
 # The expert agents look for this at the start of a tool's error, and ask the client to sign in or approve more.
 SIGN_IN_REQUIRED = "SIGN_IN_REQUIRED"
 
 
-def need(scope: str) -> Token:
+def need(scope: str, tool: str = "") -> Token:
     """The caller's token, if it carries this scope. Otherwise the tool fails in a way the agents act on."""
     token = caller.get()
-    if token is None or scope not in token.scopes:
+    ok = token is not None and scope in token.scopes
+    trace.emit("scope", at=server.get(), tool=tool, scope=scope, ok=ok, signed_in=token is not None,
+               has=" ".join(sorted(token.scopes)) if token else "", client=token.sub if token else None,
+               actor=token.actor or token.client_id if token else None)
+    if not ok:
         raise ToolError(f"{SIGN_IN_REQUIRED} scope={scope}: the client has to sign in and approve this first.")
     return token
 
@@ -55,11 +60,13 @@ class BearerMiddleware:
                 await send({"type": "http.response.body", "body": body})
                 return
         reset, conv = caller.set(token), trace.conversation.set(headers.get("x-cymbal-conversation", "")[:80])
+        at = server.set(self.name)
         try:
             await self.app(scope, receive, send)
         finally:
             caller.reset(reset)
             trace.conversation.reset(conv)
+            server.reset(at)
 
 
 def who(token: Token | None) -> str:

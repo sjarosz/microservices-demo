@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import time
+from collections.abc import Awaitable, Callable
 
 import httpx
 
@@ -61,3 +62,27 @@ class Exchanger:
             now = time.time()
             self.cache = {k: v for k, v in self.cache.items() if v[1] > now}
         return token
+
+
+def llm_token(exchanger: "Exchanger | None", raw: str, scopes, audience: str, own: Callable[[], str],
+              by: str) -> Callable[[], Awaitable[str]]:
+    """The token for an agent's calls through the LLM gateway, asked for once per call: the client's token (raw,
+    already verified) exchanged for the agent's LLM resource, with the client's scopes that resource takes; or, signed
+    out, when the client approved none of them, or the exchange fails, the agent's own token (own)."""
+    from . import trace
+
+    async def token() -> str:
+        if not raw or not exchanger or not scopes:
+            return own()
+        try:
+            out = await exchanger.exchange(raw, audience, sorted(scopes))
+        except ExchangeRefused as e:
+            log.error("%s: token exchange for the LLM gateway refused: %s", by, e)
+            trace.emit("exchange", by=by, audience=audience, scope=" ".join(sorted(scopes)), error=str(e))
+            return own()
+        if not getattr(exchanger, "last_cached", False):
+            trace.emit("exchange", by=by, audience=audience, scope=" ".join(sorted(scopes)), cached=False,
+                       purpose="llm", token=trace.claims(out))
+        return out
+
+    return token
