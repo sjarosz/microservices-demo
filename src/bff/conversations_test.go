@@ -166,9 +166,9 @@ func TestConversationCarriesTheClientsTokenAndBelongsToTheirAccount(t *testing.T
 	if status, r, _ := a.talk("GET", events, "", tok); status != 200 || len(r.Events) != 2 {
 		t.Errorf("the owner: HTTP %d %+v", status, r)
 	}
-	s.b.agents.store.take(t.Context(), linkKey(testAgent, "user-1"), &agentLink{}) // the client signed out
-	if status, _, _ := a.talk("GET", events, "", tok); status != 401 {
-		t.Errorf("after sign-out: HTTP %d", status)
+	s.b.agents.store.take(t.Context(), linkKey(testAgent, "user-1"), &agentLink{}) // the client's sign-in ended
+	if status, _, h := a.talk("GET", events, "", tok); status != 401 || !strings.Contains(h.Get("WWW-Authenticate"), "invalid_token") {
+		t.Errorf("after the sign-in ended: HTTP %d", status)
 	}
 }
 

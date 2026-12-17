@@ -55,6 +55,34 @@ Agents that browse the site without Poppy stay ordinary visitors.
 - From there, AIC decides what each of Cymbal's agents may do with the token. See [agent-fleet.md](agent-fleet.md).
 - The log has the agent and the outcome. It never has what was said, read or changed.
 
+## When the client's sign-in ends
+
+An agent's access lasts as long as the AIC session the client signed in with for it.
+
+```
+AIC: the agent's sign-in session ends (sign-out, idle or maximum time, removed by an admin)
+  │ webhook cymbal-agent-session-ended, registered by Cymbal-AgentSignInPassword
+  │ POST /bff/agent-session-ended   X-Cymbal-Webhook: <secret>   event=<why>&user=<client>
+  v
+BFF: is the agent connected on a session that's still live (a step up, or connecting again)?
+  │ yes: nothing to do
+  │ no:  remove the agent's link; its next call gets 401 invalid_token, and it brings the client back to sign in
+  v
+(with the service account) ask AIC to revoke the agent's grant: AIC refuses for now, see below
+```
+
+- The agent's tokens are made for Cymbal (their audience) and work only through the conversations endpoint, so the
+  BFF's link check is where access ends. Without the webhook, the link expires after 8 hours.
+- The webhook isn't signed: the secret header is all that says it comes from AIC. An `UPGRADE` (a step up replacing
+  the session) is ignored; the new session registers the webhook again.
+- **AIC can't revoke the grant yet.** Its user-applications API takes the client ID in the path, and AIC refuses the
+  encoded slashes of a URL client ID with an empty 400, so grants of CIMD clients such as Muse can't be revoked
+  there. See [aic-cimd-grant-revocation.md](aic-cimd-grant-revocation.md). The BFF tries when the service account is
+  configured, logs the refusal, and relies on the link.
+- Set up in AIC: the realm webhook `cymbal-agent-session-ended` with the URL, the header and the body
+  `event=${WebhookEventType}&user=${UserId}`; optionally a service account with `fr:am:*` for the revoke. The
+  webhook's secret, and the account's ID and private key (a JWK), go in the Secret `bff-session-hook`.
+
 ## Approval on the phone for high-risk actions
 
 Signing in for an agent takes only the password. Changing the email or phone, and placing an order, then ask again on
@@ -129,7 +157,9 @@ It was written for the MCP tools the BFF served before the concierge. It doesn't
 
 ## Known limits
 
-- **The connection ends with the AIC session.** A refresh token can outlive it, but the concierge then asks for sign-in.
+- **A missed webhook isn't retried.** If the BFF is down when a sign-in ends, the agent stays connected until its link
+  expires (8 hours).
+- **The agent's grant stays in AIC** until its tokens expire: AIC can't revoke a CIMD client's grant yet.
 - **There is no page to disconnect an agent.** The agent can revoke its tokens; the client can't yet from here.
 - **The phone can't show the exact change.** Its push says what kind of action it is, not the new number or the
   order's total: AIC sets the text per journey.

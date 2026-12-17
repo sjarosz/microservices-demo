@@ -86,6 +86,26 @@ spec:
             secretKeyRef:
               name: bff-secrets
               key: OIDC_CLIENT_SECRET
+        # When a client's agent sign-in ends, AIC calls the webhook cymbal-agent-session-ended with this header, and
+        # the BFF revokes the agent's grant with the AIC service account. See docs/poppy.md.
+        - name: AGENT_SESSION_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: bff-session-hook
+              key: AGENT_SESSION_WEBHOOK_SECRET
+              optional: true
+        - name: AIC_SERVICE_ACCOUNT_ID
+          valueFrom:
+            secretKeyRef:
+              name: bff-session-hook
+              key: AIC_SERVICE_ACCOUNT_ID
+              optional: true
+        - name: AIC_SERVICE_ACCOUNT_KEY
+          valueFrom:
+            secretKeyRef:
+              name: bff-session-hook
+              key: AIC_SERVICE_ACCOUNT_KEY
+              optional: true
         resources:
           requests:
             cpu: 50m

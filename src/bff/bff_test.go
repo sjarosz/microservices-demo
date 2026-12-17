@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -42,10 +43,14 @@ type site struct {
 	saved         string          // the last profile step sent back
 	badEmail      bool
 	concierge     *fakeConcierge
+	dead          map[string]bool // AIC sessions that have ended
+	revokeMu      sync.Mutex
+	revoked       []string // user/agent pairs AIC was asked to revoke
+	adminAuth     string   // what the last revoke was authorized with
 }
 
 func newSite(t *testing.T) *site {
-	s := &site{t: t, name: "Ana <b>"}
+	s := &site{t: t, name: "Ana <b>", dead: map[string]bool{}}
 	key, _ := rsa.GenerateKey(rand.Reader, 2048)
 	var asked url.Values
 	mux := http.NewServeMux()
@@ -95,8 +100,27 @@ func newSite(t *testing.T) *site {
 		writeJSON(w, 200, map[string]any{"authId": authID("Cymbal-SignIn"), "callbacks": []any{}})
 	})
 	mux.HandleFunc(j+"/sessions/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("_action") == "validate" {
+			writeJSON(w, 200, map[string]bool{"valid": !s.dead[r.Header.Get("aic")]})
+			return
+		}
 		s.signedOut = r.Header.Get("aic")
 		writeJSON(w, 200, map[string]string{})
+	})
+	mux.HandleFunc("POST /am/oauth2/access_token", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		if r.Form.Get("client_id") != "service-account" || r.Form.Get("scope") != "fr:am:*" || r.Form.Get("assertion") == "" {
+			writeJSON(w, 400, map[string]string{"error": "invalid_grant"})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"access_token": "admin-token", "expires_in": 900})
+	})
+	mux.HandleFunc("DELETE "+j+"/users/{user}/oauth2/applications/{client}", func(w http.ResponseWriter, r *http.Request) {
+		s.revokeMu.Lock()
+		defer s.revokeMu.Unlock()
+		s.adminAuth = r.Header.Get("Authorization")
+		s.revoked = append(s.revoked, r.PathValue("user")+" "+r.PathValue("client"))
+		writeJSON(w, 200, map[string]string{"_id": r.PathValue("client")})
 	})
 	mux.HandleFunc(o+"/authorize", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
@@ -143,7 +167,8 @@ func newSite(t *testing.T) *site {
 	frontURL, _ := url.Parse(front.URL)
 	s.concierge = newFakeConcierge(t)
 	s.b = newBFF(config{publicURL: public, frontend: frontURL, issuer: issuer, clientID: "cymbal-bff", clientSecret: "shh",
-		sessionTTL: time.Hour, agents: []string{testAgent}, concierge: s.concierge.srv.URL}, newSessionStore(""), newKVStore(""))
+		sessionTTL: time.Hour, agents: []string{testAgent}, concierge: s.concierge.srv.URL,
+		webhookSecret: "hook-secret", serviceAccountID: "sa-1", serviceAccountKey: testServiceAccountKey(key)}, newSessionStore(""), newKVStore(""))
 	s.bff.Config.Handler = s.b.routes()
 	s.bff.Start()
 	t.Cleanup(func() { s.bff.Close(); front.Close(); aic.Close() })
@@ -351,4 +376,10 @@ func TestAnEndedAICSessionEndsOurs(t *testing.T) {
 	if _, page := s.do("GET", "/", "", cookie); !strings.Contains(page, "Cymbal-SignIn") {
 		t.Error("the page still shows a signed-in client")
 	}
+}
+
+// testServiceAccountKey is a private JWK for the BFF's service account.
+func testServiceAccountKey(key *rsa.PrivateKey) string {
+	raw, _ := json.Marshal(jose.JSONWebKey{Key: key, KeyID: "sa", Algorithm: "RS256", Use: "sig"})
+	return string(raw)
 }

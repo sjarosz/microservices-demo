@@ -154,6 +154,8 @@ func (b *BFF) conversationCaller(w http.ResponseWriter, r *http.Request) (*calle
 		err = errors.New("the token belongs to another agent")
 	}
 	if err == nil {
+		// The agent is connected while its link lasts: the webhook removes it when the client's sign-in ends
+		// (sessionend.go), and it expires with linkTTL otherwise.
 		var link agentLink
 		var found bool
 		if found, err = b.agents.store.get(r.Context(), linkKey(t.Agent, t.Sub), &link); err == nil && !found {

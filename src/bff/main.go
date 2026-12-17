@@ -23,6 +23,10 @@ type config struct {
 	agents        []string // client_ids of the personal agents the site accepts; none turns them off
 	concierge     string   // the concierge's A2A endpoint, for Poppy conversations; empty offers none
 	workloadToken string   // a file holding the BFF's own token for the Privilege gateway, sent when a client sends none
+
+	webhookSecret     string // the header AIC sends with cymbal-agent-session-ended; empty turns the webhook off
+	serviceAccountID  string // optional: the AIC service account that also asks AIC to revoke an agent's grant
+	serviceAccountKey string // its private key, a JWK
 }
 
 type BFF struct {
@@ -61,6 +65,10 @@ func main() {
 		agents:        strings.Fields(os.Getenv("POPPY_AGENTS")),
 		concierge:     os.Getenv("CONCIERGE_URL"),
 		workloadToken: os.Getenv("WORKLOAD_TOKEN_FILE"),
+
+		webhookSecret:     os.Getenv("AGENT_SESSION_WEBHOOK_SECRET"),
+		serviceAccountID:  os.Getenv("AIC_SERVICE_ACCOUNT_ID"),
+		serviceAccountKey: os.Getenv("AIC_SERVICE_ACCOUNT_KEY"),
 	}
 	if !strings.Contains(cfg.issuer, "/oauth2/") || cfg.clientID == "" || cfg.clientSecret == "" {
 		log.Fatal("OIDC_ISSUER (an AIC realm), OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be set")
@@ -68,6 +76,10 @@ func main() {
 	b := newBFF(cfg, newSessionStore(os.Getenv("REDIS_ADDR")), newKVStore(os.Getenv("REDIS_ADDR")))
 	addr := ":" + env("PORT", "8080")
 	log.Printf("bff listening on %s, public %s, sessions in %s, agents %v", addr, cfg.publicURL, b.sessions.Name(), cfg.agents)
+	if len(cfg.agents) > 0 && cfg.webhookSecret == "" {
+		log.Print("agent: AGENT_SESSION_WEBHOOK_SECRET is missing: an agent's access ends when its link expires, not " +
+			"when the client's sign-in does")
+	}
 	srv := &http.Server{Addr: addr, Handler: b.routes(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }

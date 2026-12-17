@@ -29,12 +29,15 @@ type aicClient struct {
 	provider *oidc.Provider
 	verifier *oidc.IDTokenVerifier
 	cookie   string // the name of the tenant's session cookie
+
+	admin *serviceAccount // for revoking an agent's grant; nil without one
 }
 
 func newAICClient(cfg config) *aicClient {
 	return &aicClient{
-		cfg:  cfg,
-		json: strings.Replace(cfg.issuer, "/oauth2/", "/json/", 1),
+		cfg:   cfg,
+		admin: newServiceAccount(cfg.serviceAccountID, cfg.serviceAccountKey),
+		json:  strings.Replace(cfg.issuer, "/oauth2/", "/json/", 1),
 		http: &http.Client{
 			Timeout: 20 * time.Second,
 			// The authorization code arrives as a redirect that the BFF reads itself.
@@ -170,4 +173,50 @@ func (a *aicClient) signOut(ctx context.Context, session string) error {
 		return fmt.Errorf("AIC sign-out: HTTP %d", res.StatusCode)
 	}
 	return nil
+}
+
+// sessionLive asks AIC whether a session is still valid, with the session itself.
+func (a *aicClient) sessionLive(ctx context.Context, session string) bool {
+	if session == "" || a.ready() != nil {
+		return false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.json+"/sessions/?_action=validate", strings.NewReader("{}"))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept-API-Version", "protocol=1.0,resource=2.1")
+	req.Header.Set(a.cookie, session)
+	res, err := a.http.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	var out struct {
+		Valid bool `json:"valid"`
+	}
+	return res.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&out) == nil && out.Valid
+}
+
+// revokeAgent revokes an agent's grant for a client: AIC drops the consent and revokes the grant's access and refresh
+// tokens. It answers 404 when there was none. It needs an AIC admin: the BFF's service account. AIC answers 400 for a
+// client ID that is a URL: it refuses the encoded slashes (docs/aic-cimd-grant-revocation.md).
+func (a *aicClient) revokeAgent(ctx context.Context, user, agent string) (int, error) {
+	token, err := a.admin.token(ctx, a)
+	if err != nil {
+		return 0, err
+	}
+	u := a.json + "/users/" + url.PathEscape(user) + "/oauth2/applications/" + url.PathEscape(agent)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Accept-API-Version", "protocol=1.0,resource=1.1")
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := a.http.Do(req)
+	if err != nil {
+		return 0, errors.New("AIC can't be reached")
+	}
+	res.Body.Close()
+	return res.StatusCode, nil
 }

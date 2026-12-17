@@ -131,6 +131,7 @@ func (b *BFF) agentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /connect", b.whenOn(b.connectPage))
 	mux.HandleFunc("POST /connect", b.whenOn(b.connectDecision))
 	mux.HandleFunc("/oauth/", b.whenOn(http.NotFound))
+	mux.HandleFunc("POST "+sessionEndedPath, b.agentSessionEnded) // even while Poppy is off: access still has to end
 	if b.agents.concierge != nil {
 		b.conversationRoutes(mux)
 	}
@@ -223,7 +224,9 @@ type connectRequest struct {
 	AICSession string `json:"aic_session,omitempty"`
 }
 
-// agentLink lets an agent's calls act on the AIC session the client signed in with, for as long as that lasts.
+// agentLink says an agent is connected for a client, on which AIC session: its calls are accepted while the link lasts,
+// the step up in the same browser runs on that session, and the link is removed when that session ends
+// (sessionend.go).
 type agentLink struct {
 	AICSession string `json:"aic_session"`
 }
@@ -428,12 +431,15 @@ func (b *BFF) connectDecision(w http.ResponseWriter, r *http.Request) {
 	code, err := b.aic.codeFor(ctx, req)
 	if err == nil {
 		var old agentLink
-		if found, _ := b.agents.store.get(ctx, linkKey(req.Agent, req.Sub), &old); found && old.AICSession != req.AICSession {
+		found, _ := b.agents.store.get(ctx, linkKey(req.Agent, req.Sub), &old)
+		// The new link first: when the older session's end reaches the webhook, the agent is already connected on
+		// this one, so its access stays.
+		if err = b.agents.store.set(ctx, linkKey(req.Agent, req.Sub), agentLink{req.AICSession}, linkTTL); err == nil &&
+			found && old.AICSession != req.AICSession {
 			if err := b.aic.signOut(ctx, old.AICSession); err != nil {
 				log.Print(err)
 			}
 		}
-		err = b.agents.store.set(ctx, linkKey(req.Agent, req.Sub), agentLink{req.AICSession}, linkTTL)
 	}
 	if err != nil {
 		log.Printf("agent: %s: %v", req.Agent, err)
