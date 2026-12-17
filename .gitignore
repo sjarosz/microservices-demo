@@ -27,3 +27,6 @@ pkg/
 release/wi-kubernetes-manifests.yaml
 vendor/
 gha-creds-*.json
+
+# demo videos (screen-demo-remake)
+videos/
